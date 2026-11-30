@@ -12,6 +12,7 @@ export type AppErrorCode =
   | 'NOT_FOUND'
   | 'RATE_LIMITED'
   | 'CONFLICT'
+  | 'UNAVAILABLE'
   | 'INTERNAL';
 
 export class AppError extends Error {
@@ -70,6 +71,13 @@ export class RateLimitError extends AppError {
 export class ConflictError extends AppError {
   constructor(message = 'Conflict') {
     super('CONFLICT', message, 409);
+  }
+}
+
+/** A dependency (e.g. the exchange-rate provider) is temporarily unreachable. */
+export class ServiceUnavailableError extends AppError {
+  constructor(message = 'Service temporarily unavailable') {
+    super('UNAVAILABLE', message, 503);
   }
 }
 

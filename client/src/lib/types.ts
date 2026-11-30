@@ -44,6 +44,8 @@ export interface AccountSummaryDTO extends AccountDTO {
   incomeThisMonth: string;
   expenseThisMonth: string;
   netThisMonth: string;
+  /** Estimated current balance in the base currency; null if same currency or rates unavailable. */
+  baseCurrencyBalance: string | null;
 }
 
 export interface CategoryDTO {
@@ -105,6 +107,10 @@ export interface Page<T> {
 export interface MonthResponse {
   items: TransactionDTO[];
   nextCursor: string | null;
+  /** Currency of every summary amount (account currency, or base for all accounts). */
+  currency: string;
+  /** Date of the exchange rates used, or null when nothing was converted. */
+  ratesAsOf: string | null;
   income: string;
   expense: string;
   net: string;
@@ -130,6 +136,8 @@ export interface DashboardSummaryDTO {
   totalBalance: string;
   accountCount: number;
   currency: string;
+  /** Date of the exchange rates used, or null when nothing was converted. */
+  ratesAsOf: string | null;
   incomeThisMonth: string;
   expenseThisMonth: string;
   netThisMonth: string;
@@ -138,6 +146,20 @@ export interface DashboardSummaryDTO {
   yearToDateCategoryBreakdown: Array<{ categoryId: string | null; type: 'INCOME' | 'EXPENSE'; amount: string }>;
   /** Current calendar year, January through the present month. */
   monthly: DashboardMonthDTO[];
+}
+
+export interface FxRatesDTO {
+  base: string;
+  asOf: string;
+  source: string;
+  /** Units of each currency per 1 unit of `base`. */
+  rates: Record<string, string>;
+}
+
+export interface FxConversionDTO {
+  amount: string;
+  currency: string;
+  ratesAsOf: string | null;
 }
 
 export const ACCOUNT_TYPES = [

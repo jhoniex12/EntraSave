@@ -1,5 +1,7 @@
 import type { AuthContext } from '@/utils/auth-context';
 import { NotFoundError, ValidationError } from '@/utils/app-error';
+import { fromUnits, type CurrencyAmount } from '@/utils/money';
+import { fxService } from '@/services/fx.service';
 import { accountRepository } from '@/repositories/account.prisma';
 import type { AccountRepository } from '@/repositories/account.repository';
 import {
@@ -25,11 +27,9 @@ export class AccountService {
   constructor(private readonly repo: AccountRepository) {}
 
   async create(ctx: AuthContext, input: CreateAccountInput): Promise<AccountDTO> {
-    // EntraSave uses a single currency per user (the base currency in Settings).
-    // Only the very first account may choose a currency; every later account is
-    // forced to the base currency so a direct API call can't introduce a second
-    // one. The client mirrors this rule, but the server is authoritative.
-    const currency = (await this.repo.hasAccounts(ctx.userId)) ? ctx.baseCurrency : input.currency;
+    // Each account holds money in its own currency; all-account summaries
+    // convert to the user's base currency at estimated rates (FxService).
+    const currency = input.currency ?? ctx.baseCurrency;
     const position = await this.repo.countForUser(ctx.userId); // append to the end (newest at the bottom)
     const account = await this.repo.create({
       userId: ctx.userId,
@@ -66,18 +66,28 @@ export class AccountService {
       monthStart,
       monthEnd,
     );
+    // Best-effort base-currency estimate for foreign accounts; the page still
+    // loads (without estimates) when exchange rates are unavailable.
+    const converter = await fxService.tryConverter(
+      ctx.baseCurrency,
+      records.map((record) => record.account.currency),
+    );
     return records.map((record) => ({
       ...toAccountDTO(record.account),
       currentBalance: record.currentBalance,
       incomeThisMonth: record.incomeThisMonth,
       expenseThisMonth: record.expenseThisMonth,
       netThisMonth: record.netThisMonth,
+      baseCurrencyBalance:
+        converter && record.account.currency !== ctx.baseCurrency
+          ? fromUnits(converter.units(record.currentBalance, record.account.currency))
+          : null,
     }));
   }
 
-  /** Sum of opening balances across the user's accounts (Decimal string). */
-  async totalBalance(ctx: AuthContext): Promise<string> {
-    return this.repo.totalBalance(ctx.userId);
+  /** Opening balances across the user's accounts, one total per currency. */
+  async openingBalances(ctx: AuthContext): Promise<CurrencyAmount[]> {
+    return this.repo.openingBalancesByCurrency(ctx.userId);
   }
 
   async getOwned(ctx: AuthContext, id: string): Promise<AccountDTO> {
@@ -99,6 +109,7 @@ export class AccountService {
         type: input.type,
         balance: input.openingBalance,
         isArchived: input.isArchived,
+        currency: input.currency,
       });
       return toAccountDTO(account);
     } catch (err) {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Prisma, type Transaction } from '@prisma/client';
+import type { Prisma, Transaction } from '@prisma/client';
 import { prisma } from '@/config/prisma';
 import type {
   TransactionRepository,
@@ -8,8 +8,8 @@ import type {
   TransferLegs,
   UpdateTransactionData,
   ListTransactionsParams,
-  MonthSummary,
-  MonthCategorySummary,
+  TypeCurrencyTotal,
+  CategoryCurrencyTotal,
 } from '@/repositories/transaction.repository';
 
 /**
@@ -65,8 +65,6 @@ class PrismaTransactionRepository implements TransactionRepository {
     const transferId = randomUUID();
     const legBase = {
       userId: data.userId,
-      amount: data.amount, // string -> Decimal(19,4)
-      currency: data.currency,
       description: data.description,
       occurredAt: data.occurredAt,
       transferId,
@@ -75,11 +73,26 @@ class PrismaTransactionRepository implements TransactionRepository {
       // Both legs in one DB transaction: either the money moves on both accounts
       // or on neither — never a half-applied transfer.
       return await prisma.$transaction(async (tx) => {
+        // Each leg carries its own account's currency and amount (strings ->
+        // Decimal(19,4)); they differ only for a cross-currency transfer.
         const out = await tx.transaction.create({
-          data: { ...legBase, accountId: data.fromAccountId, type: 'TRANSFER_OUT', idempotencyKey: data.idempotencyKey },
+          data: {
+            ...legBase,
+            accountId: data.fromAccountId,
+            type: 'TRANSFER_OUT',
+            amount: data.amount,
+            currency: data.currency,
+            idempotencyKey: data.idempotencyKey,
+          },
         });
         const inLeg = await tx.transaction.create({
-          data: { ...legBase, accountId: data.toAccountId, type: 'TRANSFER_IN' },
+          data: {
+            ...legBase,
+            accountId: data.toAccountId,
+            type: 'TRANSFER_IN',
+            amount: data.toAmount,
+            currency: data.toCurrency,
+          },
         });
         return { out, in: inLeg };
       });
@@ -138,68 +151,38 @@ class PrismaTransactionRepository implements TransactionRepository {
     });
   }
 
-  async monthSummary(
+  async totalsByTypeAndCurrency(
     userId: string,
-    from: Date,
-    to: Date,
-    openingTotal: string,
-    startingOverride: string | null,
+    range: { from?: Date; to: Date },
     accountId?: string,
-  ): Promise<MonthSummary> {
-    const scope = accountId ? { accountId } : {};
-    const inMonth = { userId, deletedAt: null, occurredAt: { gte: from, lt: to }, ...scope };
-    // Scoped to one account, a transfer is treated as income (received) or expense
-    // (sent) on that account, so its legs fold into the income/expense totals. The
-    // all-accounts view keeps them pure: internal transfers cancel out and would
-    // otherwise inflate both totals with money that never left the user's control.
-    const incomeTypes: Array<'INCOME' | 'TRANSFER_IN'> = accountId ? ['INCOME', 'TRANSFER_IN'] : ['INCOME'];
-    const expenseTypes: Array<'EXPENSE' | 'TRANSFER_OUT'> = accountId ? ['EXPENSE', 'TRANSFER_OUT'] : ['EXPENSE'];
-    const sum = (where: object, types: string[]) =>
-      prisma.transaction.aggregate({ _sum: { amount: true }, where: { ...where, type: { in: types } } });
-    const amount = (row: { _sum: { amount: Prisma.Decimal | null } }) =>
-      row._sum.amount ?? new Prisma.Decimal(0);
-
-    const [mInc, mExp] = await Promise.all([sum(inMonth, incomeTypes), sum(inMonth, expenseTypes)]);
-    const income = amount(mInc);
-    const expense = amount(mExp);
-    const net = income.minus(expense);
-
-    let startingBalance: Prisma.Decimal;
-    let currentBalance: Prisma.Decimal;
-    if (accountId || startingOverride === null) {
-      // Computed running balance: opening total + net of everything before the month.
-      // With transfers folded into income/expense (single-account scope), this net
-      // already moves the balance to/from the account; across all accounts transfers
-      // cancel, so the pure income/expense net is the correct movement either way.
-      const before = { userId, deletedAt: null, occurredAt: { lt: from }, ...scope };
-      const [bInc, bExp] = await Promise.all([sum(before, incomeTypes), sum(before, expenseTypes)]);
-      const netBefore = amount(bInc).minus(amount(bExp));
-      startingBalance = new Prisma.Decimal(openingTotal).plus(netBefore);
-      currentBalance = startingBalance.plus(net);
-    } else {
-      startingBalance = new Prisma.Decimal(startingOverride);
-      currentBalance = startingBalance.plus(net);
-    }
-
-    return {
-      income: income.toString(),
-      expense: expense.toString(),
-      net: net.toString(),
-      startingBalance: startingBalance.toString(),
-      currentBalance: currentBalance.toString(),
-      isManualStart: !accountId && startingOverride !== null,
-    };
+  ): Promise<TypeCurrencyTotal[]> {
+    const rows = await prisma.transaction.groupBy({
+      by: ['type', 'currency'],
+      _sum: { amount: true },
+      where: {
+        userId,
+        deletedAt: null,
+        type: { in: ['INCOME', 'EXPENSE', 'TRANSFER_IN', 'TRANSFER_OUT'] },
+        occurredAt: { ...(range.from ? { gte: range.from } : {}), lt: range.to },
+        ...(accountId ? { accountId } : {}),
+      },
+    });
+    return rows.map((row) => ({
+      type: row.type,
+      currency: row.currency,
+      amount: row._sum.amount?.toString() ?? '0',
+    }));
   }
 
-  async monthCategorySummary(
+  async categoryTotals(
     userId: string,
     from: Date,
     to: Date,
     categoryId?: string,
     accountId?: string,
-  ): Promise<MonthCategorySummary[]> {
+  ): Promise<CategoryCurrencyTotal[]> {
     const rows = await prisma.transaction.groupBy({
-      by: ['categoryId', 'type'],
+      by: ['categoryId', 'type', 'currency'],
       _sum: { amount: true },
       where: {
         userId,
@@ -215,6 +198,7 @@ class PrismaTransactionRepository implements TransactionRepository {
       .map((row) => ({
         categoryId: row.categoryId,
         type: row.type === 'INCOME' ? 'INCOME' as const : 'EXPENSE' as const,
+        currency: row.currency,
         amount: row._sum.amount?.toString() ?? '0',
       }));
   }

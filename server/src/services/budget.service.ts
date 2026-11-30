@@ -1,6 +1,8 @@
 import type { AuthContext } from '@/utils/auth-context';
 import { ValidationError } from '@/utils/app-error';
+import { fromUnits, toUnits } from '@/utils/money';
 import { categoryService } from '@/services/category.service';
+import { fxService } from '@/services/fx.service';
 import { budgetRepository } from '@/repositories/budget.prisma';
 import type { BudgetRepository } from '@/repositories/budget.repository';
 import { toBudgetDTO, type BudgetDTO, type BudgetStatusDTO, type BudgetYearStatusDTO } from '@/dto/budget.dto';
@@ -18,7 +20,7 @@ export class BudgetService {
     if (category.kind !== 'EXPENSE') {
       throw new ValidationError({ categoryId: ['Budgets can only be set for expense categories'] });
     }
-    if (moneyUnits(input.amount) <= 0n) {
+    if (toUnits(input.amount) <= 0n) {
       throw new ValidationError({ amount: ['Budget must be greater than zero'] });
     }
     return toBudgetDTO(
@@ -35,33 +37,46 @@ export class BudgetService {
   async getMonthStatus(ctx: AuthContext, year: number, month: number): Promise<BudgetStatusDTO[]> {
     const from = new Date(Date.UTC(year, month, 1));
     const to = new Date(Date.UTC(year, month + 1, 1));
-    const rows = await this.repo.listWithSpending(ctx.userId, from, to);
-    return rows.map(({ budget, spentAmount }) => toBudgetStatus(budget.categoryId, budget.amount.toString(), spentAmount));
+    const { budgets, spending } = await this.repo.listWithSpending(ctx.userId, from, to);
+    // Budgets are set in the base currency; spending in other currencies is
+    // converted at the latest estimated rate.
+    const converter = await fxService.converter(ctx.baseCurrency, spending.map((row) => row.currency));
+    const spent = new Map<string, bigint>();
+    for (const row of spending) {
+      spent.set(row.categoryId, (spent.get(row.categoryId) ?? 0n) + converter.units(row.amount, row.currency));
+    }
+    return budgets.map((budget) =>
+      toBudgetStatus(budget.categoryId, budget.amount.toString(), fromUnits(spent.get(budget.categoryId) ?? 0n)),
+    );
   }
 
   async getYearStatus(ctx: AuthContext, year: number): Promise<BudgetYearStatusDTO> {
     const from = new Date(Date.UTC(year, 0, 1));
     const to = new Date(Date.UTC(year + 1, 0, 1));
     const { budgets, spending } = await this.repo.listYearWithSpending(ctx.userId, from, to);
+    const converter = await fxService.converter(ctx.baseCurrency, spending.map((row) => row.currency));
     const spentByMonth = Array.from({ length: 12 }, () => new Map<string, bigint>());
     for (const transaction of spending) {
       const month = transaction.occurredAt.getUTCMonth();
       const totals = spentByMonth[month];
       if (!totals) continue;
-      totals.set(transaction.categoryId, (totals.get(transaction.categoryId) ?? 0n) + moneyUnits(transaction.amount));
+      totals.set(
+        transaction.categoryId,
+        (totals.get(transaction.categoryId) ?? 0n) + converter.units(transaction.amount, transaction.currency),
+      );
     }
     return {
       year,
       months: spentByMonth.map((totals) => budgets.map((budget) =>
-        toBudgetStatus(budget.categoryId, budget.amount.toString(), moneyString(totals.get(budget.categoryId) ?? 0n)),
+        toBudgetStatus(budget.categoryId, budget.amount.toString(), fromUnits(totals.get(budget.categoryId) ?? 0n)),
       )),
     };
   }
 }
 
 function toBudgetStatus(categoryId: string, budgetAmount: string, spentAmount: string): BudgetStatusDTO {
-  const budgetUnits = moneyUnits(budgetAmount);
-  const spentUnits = moneyUnits(spentAmount);
+  const budgetUnits = toUnits(budgetAmount);
+  const spentUnits = toUnits(spentAmount);
   const usageBasisPoints = budgetUnits === 0n ? 0n : (spentUnits * 10_000n) / budgetUnits;
   return {
     categoryId,
@@ -70,17 +85,6 @@ function toBudgetStatus(categoryId: string, budgetAmount: string, spentAmount: s
     usagePercent: Number(usageBasisPoints) / 100,
     status: spentUnits > budgetUnits ? 'OVER' : usageBasisPoints >= 8_000n ? 'NEAR' : 'SAFE',
   };
-}
-
-function moneyUnits(value: string): bigint {
-  const [whole = '0', fraction = ''] = value.split('.');
-  return BigInt(whole) * 10_000n + BigInt(fraction.padEnd(4, '0').slice(0, 4) || '0');
-}
-
-function moneyString(value: bigint): string {
-  const whole = value / 10_000n;
-  const fraction = (value % 10_000n).toString().padStart(4, '0');
-  return `${whole.toString()}.${fraction}`;
 }
 
 export const budgetService = new BudgetService(budgetRepository);

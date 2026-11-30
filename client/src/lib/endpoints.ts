@@ -7,6 +7,8 @@ import type {
   BudgetYearStatusDTO,
   CategoryDTO,
   DashboardSummaryDTO,
+  FxConversionDTO,
+  FxRatesDTO,
   MonthResponse,
   Page,
   TransactionDTO,
@@ -46,6 +48,8 @@ export const api = {
       name?: string;
       type?: string;
       openingBalance?: string;
+      /** Relabels the account and its transactions; amounts are not converted. */
+      currency?: string;
       isArchived?: boolean;
     }) => post<AccountDTO>('/accounts/update', input),
     reorder: (orderedIds: string[]) =>
@@ -73,6 +77,8 @@ export const api = {
       fromAccountId: string;
       toAccountId: string;
       amount: string;
+      /** Amount received, in the destination currency (cross-currency transfers only). */
+      toAmount?: string;
       description?: string;
       occurredAt: string;
       idempotencyKey?: string;
@@ -120,6 +126,12 @@ export const api = {
 
   dashboard: {
     summary: (input: { accountId?: string } = {}) => post<DashboardSummaryDTO>('/dashboard/summary', input),
+  },
+
+  fx: {
+    rates: (base?: string) => post<FxRatesDTO>('/fx/rates', base ? { base } : {}),
+    convert: (input: { amount: string; from: string; to: string }) =>
+      post<FxConversionDTO>('/fx/convert', input),
   },
 
   users: {

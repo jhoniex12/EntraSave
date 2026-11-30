@@ -79,12 +79,15 @@ decisions to `authService`.
 - Credential, Google, and Facebook authentication.
 - Versioned server sessions and profile management.
 - Accounts with opening balances, archiving, and deletion.
-- Income and expense transactions.
+- Per-account currencies with estimated conversion to the base currency
+  (Frankfurter/ECB rates, cached server-side).
+- Income and expense transactions, and transfers (including cross-currency).
 - Monthly starting-balance overrides.
 - Transaction editing, deletion, category filtering, and monthly navigation.
 - Ordered income/expense categories.
 - Monthly category budgets and near/over-budget alerts.
-- Base-currency preference and light/dark/system theme.
+- Base-currency preference (display currency for all-account totals and
+  budgets) and light/dark/system theme.
 - Dashboard month/year summaries, category summary, current-year trend,
   recent activity, and account balances.
 - Responsive desktop and mobile navigation and dialogs.

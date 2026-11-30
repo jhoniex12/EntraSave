@@ -1,4 +1,5 @@
 import type { Account } from '@prisma/client';
+import type { CurrencyAmount } from '@/utils/money';
 
 /**
  * Accounts — repository INTERFACE (ARCHITECTURE.md §1 seam). The service depends
@@ -25,6 +26,8 @@ export interface UpdateAccountData {
   type?: Account['type'];
   balance?: string;
   isArchived?: boolean;
+  /** Relabels the account and every one of its transactions (amounts unchanged). */
+  currency?: string;
 }
 
 export interface AccountFinancialSummaryRecord {
@@ -39,8 +42,6 @@ export interface AccountFinancialSummaryRecord {
 
 export interface AccountRepository {
   create(data: CreateAccountData): Promise<Account>;
-  /** True when the user already has at least one (non-deleted) account. */
-  hasAccounts(userId: string): Promise<boolean>;
   /** Count of the user's (non-deleted) accounts — used to append new ones to the end. */
   countForUser(userId: string): Promise<number>;
   findByIdForUser(userId: string, id: string): Promise<Account | null>;
@@ -58,6 +59,6 @@ export interface AccountRepository {
     userId: string,
     id: string,
   ): Promise<{ accountCount: number; transactionCount: number }>;
-  /** Sum of all (non-deleted) account opening balances, as a Decimal string. */
-  totalBalance(userId: string): Promise<string>;
+  /** Sum of (non-deleted) account opening balances, one total per currency. */
+  openingBalancesByCurrency(userId: string): Promise<CurrencyAmount[]>;
 }

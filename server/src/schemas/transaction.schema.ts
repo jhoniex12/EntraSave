@@ -36,6 +36,13 @@ export const CreateTransferSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{1,15}(\.\d{1,4})?$/, 'Invalid amount'), // positive decimal, <=4dp
+  // Amount received, in the destination account's currency. Required only when
+  // the two accounts use different currencies (the user confirms the rate).
+  toAmount: z
+    .string()
+    .trim()
+    .regex(/^\d{1,15}(\.\d{1,4})?$/, 'Invalid amount')
+    .optional(),
   description: z.string().trim().max(200).optional(),
   occurredAt: z.coerce.date(),
   idempotencyKey: z.string().uuid().optional(),

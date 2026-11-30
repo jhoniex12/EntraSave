@@ -122,7 +122,7 @@ export function AccountsPage() {
               ref={(el) => { rowRefs.current[a.id] = el; }}
               className={draggingId === a.id ? 'relative z-10 opacity-70' : ''}
             >
-              <AccountCard account={a} onEdit={() => setDialog({ kind: 'edit', account: a })} gripProps={gripProps(a.id)} dragging={draggingId === a.id} />
+              <AccountCard account={a} baseCurrency={user?.baseCurrency ?? 'AUD'} onEdit={() => setDialog({ kind: 'edit', account: a })} gripProps={gripProps(a.id)} dragging={draggingId === a.id} />
             </li>
           ))}
         </ul>
@@ -148,9 +148,9 @@ const inputClass = 'mt-1.5 w-full rounded-lg border border-neutral-300 px-3 py-2
 function AccountForm({ title, account, defaultCurrency = 'AUD', isFirstAccount = false, onDelete, onClose, onSaved }: {
   title: string;
   account?: AccountSummaryDTO;
+  /** Preselected currency for a new account (the user's base currency). */
   defaultCurrency?: string;
-  /** Only the very first account lets the user pick the currency; that choice
-   *  becomes the single base currency (Settings). Later accounts inherit it. */
+  /** The very first account's currency also becomes the base currency. */
   isFirstAccount?: boolean;
   onDelete?: () => void;
   onClose: () => void;
@@ -159,6 +159,8 @@ function AccountForm({ title, account, defaultCurrency = 'AUD', isFirstAccount =
   const { refresh } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [currency, setCurrency] = useState(account?.currency ?? defaultCurrency);
+  const currencyChanged = Boolean(account) && currency !== account?.currency;
   // One key per open form so a retried create (double-click, refresh, timeout)
   // returns the original account instead of inserting a duplicate.
   const idempotencyKey = useRef('');
@@ -176,12 +178,10 @@ function AccountForm({ title, account, defaultCurrency = 'AUD', isFirstAccount =
           name: String(f.get('name')),
           type: String(f.get('type')),
           openingBalance: String(f.get('openingBalance')),
+          currency: currencyChanged ? currency : undefined,
           isArchived: f.get('isArchived') === 'on',
         });
       } else {
-        // Only the first account offers a currency choice; every other account
-        // inherits the single base currency from Settings.
-        const currency = isFirstAccount ? String(f.get('currency')) : defaultCurrency;
         await api.accounts.create({
           name: String(f.get('name')),
           type: String(f.get('type')),
@@ -216,19 +216,19 @@ function AccountForm({ title, account, defaultCurrency = 'AUD', isFirstAccount =
             {ACCOUNT_TYPES.map((t) => <option key={t} value={t}>{accountTypeLabel(t)}</option>)}
           </select>
         </label>
-        {!account && isFirstAccount && (
-          <label className="block text-sm font-medium text-neutral-700">
-            Currency
-            <select name="currency" defaultValue={defaultCurrency} className="mt-1.5 min-h-12 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2.5 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
-              {SUPPORTED_CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
-            </select>
-            <span className="mt-1.5 block text-xs font-normal text-neutral-400">This sets your currency for EntraSave. You can change it later in Settings.</span>
-          </label>
-        )}
+        <label className="block text-sm font-medium text-neutral-700">
+          Currency
+          <select name="currency" value={currency} onChange={(event) => setCurrency(event.target.value)} className="mt-1.5 min-h-12 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2.5 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
+            {SUPPORTED_CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
+          </select>
+          {currencyChanged
+            ? <span className="mt-1.5 block rounded-lg bg-amber-50 px-3 py-2 text-xs font-normal text-amber-800">This relabels the account and all its transactions as {currency}. Amounts stay the same and are not converted. Use it to fix an account recorded in the wrong currency.</span>
+            : <span className="mt-1.5 block text-xs font-normal text-neutral-400">{!account && isFirstAccount ? 'Also sets your base currency for totals. You can change it later in Settings.' : 'Totals across accounts are converted to your base currency at estimated rates.'}</span>}
+        </label>
         <label className="block text-sm font-medium text-neutral-700">
           Starting balance
           <span className="mt-1.5 flex min-h-12 items-center rounded-xl border border-neutral-300 bg-white px-3 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-100">
-            <span className="pr-2 text-sm font-semibold text-neutral-400">{account?.currency ?? defaultCurrency}</span>
+            <span className="pr-2 text-sm font-semibold text-neutral-400">{currency}</span>
             <input name="openingBalance" inputMode="decimal" defaultValue={account?.balance ?? '0'} className="min-w-0 flex-1 bg-transparent py-2.5 outline-none" />
           </span>
           <span className="mt-1.5 block text-xs font-normal text-neutral-400">The balance before any recorded transactions are applied.</span>
@@ -249,7 +249,7 @@ function AccountForm({ title, account, defaultCurrency = 'AUD', isFirstAccount =
   );
 }
 
-function AccountCard({ account: a, onEdit, gripProps, dragging }: { account: AccountSummaryDTO; onEdit: () => void; gripProps: ComponentPropsWithoutRef<'button'>; dragging: boolean }) {
+function AccountCard({ account: a, baseCurrency, onEdit, gripProps, dragging }: { account: AccountSummaryDTO; baseCurrency: string; onEdit: () => void; gripProps: ComponentPropsWithoutRef<'button'>; dragging: boolean }) {
   const [expanded, setExpanded] = useState(false);
   return (
     <div className={`overflow-hidden rounded-2xl border bg-white shadow-sm transition ${dragging ? 'border-emerald-300 shadow-lg' : 'border-neutral-200/80 hover:border-emerald-200 hover:shadow-md'}`}>
@@ -263,7 +263,7 @@ function AccountCard({ account: a, onEdit, gripProps, dragging }: { account: Acc
           </span>
           <span className="shrink-0 whitespace-nowrap text-right">
             <span className="block text-sm font-semibold tabular-nums text-neutral-900">{formatMoney(a.currentBalance, a.currency)}</span>
-            <span className="block text-[10px] uppercase tracking-wide text-neutral-400">Current</span>
+            <span className="block text-[10px] uppercase tracking-wide text-neutral-400">{a.baseCurrencyBalance !== null ? <span className="normal-case tracking-normal" title="Estimated at the latest exchange rate">≈ {formatMoney(a.baseCurrencyBalance, baseCurrency)}</span> : 'Current'}</span>
           </span>
           <svg viewBox="0 0 24 24" className={`h-5 w-5 shrink-0 text-neutral-300 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </button>

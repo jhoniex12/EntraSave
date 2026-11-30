@@ -1,4 +1,5 @@
 import type { Transaction } from '@prisma/client';
+import type { CurrencyAmount } from '@/utils/money';
 
 /**
  * Transactions — repository INTERFACE (ARCHITECTURE.md §1 seam). Every method is
@@ -31,8 +32,12 @@ export interface CreateTransferData {
   userId: string;
   fromAccountId: string;
   toAccountId: string;
+  /** Amount leaving the source account, in `currency`. */
   amount: string;
   currency: string;
+  /** Amount arriving in the destination account, in `toCurrency`. */
+  toAmount: string;
+  toCurrency: string;
   description?: string;
   occurredAt: Date;
   /** When set, a repeat create with the same (userId, key) returns the original legs. */
@@ -58,25 +63,14 @@ export interface ListTransactionsParams {
   cursor?: { occurredAt: Date; id: string };
 }
 
-export interface MonthSummary {
-  /** This month's income (debit). */
-  income: string;
-  /** This month's expense (credit). */
-  expense: string;
-  /** This month's net change (income - expense). */
-  net: string;
-  /** Running balance at the start of the month: openingTotal + net of all prior transactions. */
-  startingBalance: string;
-  /** startingBalance + this month's net. */
-  currentBalance: string;
-  /** True when the starting balance came from a user override (not computed). */
-  isManualStart: boolean;
+/** Sum of one transaction type in one currency. */
+export interface TypeCurrencyTotal extends CurrencyAmount {
+  type: string;
 }
 
-export interface MonthCategorySummary {
+export interface CategoryCurrencyTotal extends CurrencyAmount {
   categoryId: string | null;
   type: 'INCOME' | 'EXPENSE';
-  amount: string;
 }
 
 export interface TransactionRepository {
@@ -86,30 +80,23 @@ export interface TransactionRepository {
   findByIdForUser(userId: string, id: string): Promise<Transaction | null>;
   list(params: ListTransactionsParams): Promise<Transaction[]>;
   /**
-   * Month income/expense/net plus running starting & current balances.
-   * `openingTotal` is the baseline opening balance (sum of all accounts, or a
-   * single account's opening balance when `accountId` is set). `startingOverride`
-   * (if non-null) is used as the starting balance directly, skipping the computed
-   * running balance — only honoured for the all-accounts view. When `accountId`
-   * is set the totals and balances are scoped to that account, and transfer legs
-   * fold into its income (received) / expense (sent) totals; the all-accounts view
-   * keeps income/expense pure since internal transfers net to zero.
+   * Totals per (type, currency) for transactions in `[from, to)`; omit `from`
+   * for "everything before `to`". Optionally scoped to one account. Amounts stay
+   * in their own currency — conversion is the service's job.
    */
-  monthSummary(
+  totalsByTypeAndCurrency(
     userId: string,
-    from: Date,
-    to: Date,
-    openingTotal: string,
-    startingOverride: string | null,
+    range: { from?: Date; to: Date },
     accountId?: string,
-  ): Promise<MonthSummary>;
-  monthCategorySummary(
+  ): Promise<TypeCurrencyTotal[]>;
+  /** Income/expense totals per (category, type, currency) in `[from, to)`. */
+  categoryTotals(
     userId: string,
     from: Date,
     to: Date,
     categoryId?: string,
     accountId?: string,
-  ): Promise<MonthCategorySummary[]>;
+  ): Promise<CategoryCurrencyTotal[]>;
   update(userId: string, id: string, data: UpdateTransactionData): Promise<Transaction>;
   softDelete(userId: string, id: string): Promise<number>;
 }

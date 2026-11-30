@@ -38,6 +38,11 @@ const EnvSchema = z.object({
 
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
 
+  // Exchange rates for estimated multi-currency totals. Frankfurter (ECB
+  // reference rates) needs no API key; override only to self-host it.
+  FX_RATES_URL: z.string().url().default('https://api.frankfurter.dev/v1/latest'),
+  FX_CACHE_TTL_SECONDS: z.coerce.number().int().min(300).max(604_800).default(43_200),
+
   // ── Future / optional (abstractions exist; backends added later) ──
   REDIS_URL: z.string().url().optional(),
   STORAGE_DRIVER: z.enum(['local', 's3', 'r2']).default('local'),

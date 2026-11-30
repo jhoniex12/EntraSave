@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isSupportedCurrency, DEFAULT_CURRENCY } from '@/utils/currencies';
+import { isSupportedCurrency } from '@/utils/currencies';
 
 /**
  * Accounts — Zod validation layer (ARCHITECTURE.md §8). All untrusted input is
@@ -12,16 +12,18 @@ export const ACCOUNT_TYPES = [
   'OTHER',
 ] as const;
 
+const CurrencySchema = z
+  .string()
+  .trim()
+  .length(3)
+  .toUpperCase()
+  .refine(isSupportedCurrency, { message: 'Unsupported currency' });
+
 export const CreateAccountSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(80),
   type: z.enum(ACCOUNT_TYPES),
-  currency: z
-    .string()
-    .trim()
-    .length(3)
-    .toUpperCase()
-    .refine(isSupportedCurrency, { message: 'Unsupported currency' })
-    .default(DEFAULT_CURRENCY),
+  // Each account holds money in its own currency. Omitted -> the user's base currency.
+  currency: CurrencySchema.optional(),
   // Money as a string -> validated to a 2-or-4dp decimal; never parsed as float.
   openingBalance: z
     .string()
@@ -43,6 +45,9 @@ export const UpdateAccountSchema = z.object({
     .trim()
     .regex(/^-?\d{1,15}(\.\d{1,4})?$/, 'Invalid amount')
     .optional(),
+  // Relabels the account (and its transactions) without converting amounts —
+  // a correction for an account recorded in the wrong currency.
+  currency: CurrencySchema.optional(),
   isArchived: z.boolean().optional(),
 });
 export type UpdateAccountInput = z.infer<typeof UpdateAccountSchema>;

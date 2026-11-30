@@ -144,6 +144,9 @@ the only trust boundary, and every layer assumes the one before it failed.
 ### SSRF
 - No user-supplied URL is fetched server-side. If ever required: host allowlist,
   block RFC1918/link-local, deny redirects to internal addresses.
+- The exchange-rate fetch goes only to the operator-configured `FX_RATES_URL`,
+  with currency codes as its only parameters. It has a timeout, and its response
+  is validated with Zod before use.
 
 ---
 

@@ -235,11 +235,11 @@ Row ownership is enforced independently in repository predicates using
 
 ### Finance
 
-- `Account`: user-owned account, type, currency, opening balance, archive and
-  soft-delete state.
+- `Account`: user-owned account, type, its own currency, opening balance,
+  archive and soft-delete state.
 - `Category`: ordered user-owned income/expense category.
-- `Transaction`: income or expense activity associated with an
-  account and optional category.
+- `Transaction`: income, expense, or transfer-leg activity associated with an
+  account and optional category. Its `currency` always mirrors its account's.
 - `Budget`: reusable monthly limit for an expense category.
 - `MonthlyBalance`: optional user-set starting balance for a zero-based
   year/month pair.
@@ -256,6 +256,12 @@ Accounts support creation, renaming, type changes, opening-balance changes,
 archive/unarchive, deletion, active summaries, and per-account balance totals.
 All account and transaction effects remain owner-scoped.
 
+Each account has its own currency, chosen at creation (default: the base
+currency). Changing an existing account's currency is a relabel for correcting
+mistakes: the account and all of its transactions take the new code in one
+database transaction, and amounts are not converted. Account summaries include
+an estimated base-currency balance for accounts in another currency.
+
 ### Transactions and monthly balances
 
 Transactions support creation, editing, deletion, income/expense categories,
@@ -263,14 +269,26 @@ monthly navigation, category filtering, and budget alerts. Monthly summaries
 include starting balance, current balance, income, expense, net, manual-start
 state, and category aggregation.
 
+Summaries scoped to one account are in that account's currency. All-account
+summaries are in the base currency (see Currencies and exchange rates). Month
+responses carry `currency` and `ratesAsOf` so the client labels them correctly.
+
+Transfers move money between two owned accounts as two linked legs written in
+one database transaction. When the accounts use different currencies the user
+supplies the amount received; each leg is stored in its own account's currency.
+Across all accounts, transfers are excluded from income/expense but still move
+the balance, so a cross-currency transfer leaves only its estimated FX
+difference.
+
 The mobile center button and dashboard Add Transaction entry use the same
 `add=1` route trigger for the Add Transaction dialog.
 
 ### Categories and budgets
 
 Categories are ordered per user and may be sorted or dragged. Expense categories
-may have a monthly budget. Budget status is SAFE, NEAR, or OVER based on monthly
-expense aggregation. Changing a budgeted category to income clears the
+may have a monthly budget, set in the base currency. Budget status is SAFE, NEAR,
+or OVER based on monthly expense aggregation, with spending in other currencies
+converted at estimated rates. Changing a budgeted category to income clears the
 incompatible budget.
 
 ### Dashboard
@@ -290,9 +308,32 @@ trend ranges from January through the current UTC month.
 
 ### Preferences and profile
 
-Users can change display name, base currency, and theme. Currency selection
-controls summary formatting; it does not perform foreign-exchange conversion.
+Users can change display name, base currency, and theme. The base currency is
+the display currency for all-account totals, budgets, and monthly
+starting-balance overrides; changing it does not rewrite any stored amount.
 Theme selection is stored client-side and supports system, light, and dark.
+
+### Currencies and exchange rates
+
+Supported currencies are the static list in `server/src/utils/currencies.ts`
+(mirrored in `client/src/lib/currencies.ts`). Repositories aggregate money
+grouped by currency. Services convert those groups into one display currency
+through `fxService`.
+
+- Rates come from Frankfurter (European Central Bank reference rates, no API
+  key) via the `FxRateProvider` seam in `repositories/fx.repository.ts`. Only
+  currency codes are sent.
+- Rates are cached in process for `FX_CACHE_TTL_SECONDS` (default 12 hours).
+  After that the cached rates keep serving while a background refresh runs.
+  A failed refresh keeps the last good rates and backs off for five minutes.
+- Single-currency users never trigger a fetch. If a conversion is needed and no
+  rates have ever loaded, the request fails with `UNAVAILABLE` (503).
+- Every amount converts at the latest rate, not the rate on its transaction
+  date, so converted totals are estimates. Stored amounts are never converted.
+- Conversion uses bigint fixed-point arithmetic, with rates scaled by 10^12 and
+  rounding half away from zero to 4 decimal places.
+- `POST /api/fx/rates` and `POST /api/fx/convert` expose rates and estimates to
+  the UI for the settings page and the cross-currency transfer prefill.
 
 ## 8. Data access and ownership
 
@@ -325,6 +366,9 @@ query-per-category loops.
 - The health endpoint is `GET /health`.
 - Environment configuration is parsed once by
   `server/src/config/env.ts`; invalid configuration prevents startup.
+- The only server-initiated outbound HTTP call besides OAuth is the exchange-rate
+  fetch to the configured `FX_RATES_URL`. It has a fixed URL, a 5-second
+  timeout, and a validated response.
 
 See [../SECURITY.md](../SECURITY.md) for the full security contract.
 

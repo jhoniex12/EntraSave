@@ -59,6 +59,7 @@ export const updateAccount = defineRoute({
     action: 'account.update',
     resourceType: 'account',
     resourceId: input.id,
+    metadata: input.currency ? { currency: input.currency } : undefined, // no balance
   }),
 });
 

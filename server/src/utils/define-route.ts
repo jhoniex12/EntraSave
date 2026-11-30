@@ -158,6 +158,7 @@ function statusForCode(code: string): number {
     case 'CONFLICT': return 409;
     case 'VALIDATION': return 422;
     case 'RATE_LIMITED': return 429;
+    case 'UNAVAILABLE': return 503;
     default: return 500;
   }
 }

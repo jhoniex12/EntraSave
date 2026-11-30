@@ -1,7 +1,10 @@
+import type { CurrencyAmount } from '@/utils/money';
+
 /**
  * Dashboard — repository INTERFACE (ARCHITECTURE.md §1 seam, §10). Aggregation
  * is pushed into the persistence layer (SQL `SUM`/`COUNT`), not done by loading
- * rows into JS — avoids N+1 and keeps money math in Decimal.
+ * rows into JS. Totals are grouped by currency; the service converts them into
+ * one display currency.
  *
  * NOTE: this is a read-heavy summary; ARCHITECTURE.md §18 marks dashboard
  * summary caching (Redis) as a future optimization behind this same interface.
@@ -15,39 +18,28 @@ export interface MonthRange {
   end: Date;
 }
 
-export interface DashboardMonthAggregate {
-  key: string;
-  label: string;
-  income: string;
-  expense: string;
-  net: string;
+/** Sum of one transaction type in one currency. */
+export interface DashboardTypeTotal extends CurrencyAmount {
+  type: string;
+}
+
+export interface DashboardCategoryTotal extends CurrencyAmount {
+  categoryId: string | null;
+  type: 'INCOME' | 'EXPENSE';
 }
 
 export interface DashboardOverview {
-  totalBalance: string;
   accountCount: number;
-  months: DashboardMonthAggregate[];
-  yearToDate: {
-    income: string;
-    expense: string;
-    net: string;
-  };
-  categoryBreakdown: Array<{
-    categoryId: string | null;
-    type: 'INCOME' | 'EXPENSE';
-    amount: string;
-  }>;
-  yearToDateCategoryBreakdown: Array<{
-    categoryId: string | null;
-    type: 'INCOME' | 'EXPENSE';
-    amount: string;
-  }>;
+  /** Per-month totals by (type, currency), in `ranges` order. */
+  months: Array<{ key: string; label: string; totals: DashboardTypeTotal[] }>;
+  categoryBreakdown: DashboardCategoryTotal[];
+  yearToDateCategoryBreakdown: DashboardCategoryTotal[];
 }
 
 export interface DashboardRepository {
   /**
-   * When `accountId` is set, every aggregate (monthly, year-to-date, category
-   * breakdowns) is scoped to that single account.
+   * When `accountId` is set, every aggregate (monthly, category breakdowns) is
+   * scoped to that single account.
    */
   overview(
     userId: string,

@@ -1,6 +1,6 @@
-import { Prisma, type Budget } from '@prisma/client';
+import type { Budget } from '@prisma/client';
 import { prisma } from '@/config/prisma';
-import type { BudgetRepository, BudgetSpendingRow, BudgetYearSpending } from '@/repositories/budget.repository';
+import type { BudgetRepository, BudgetSpending, BudgetYearSpending } from '@/repositories/budget.repository';
 
 class PrismaBudgetRepository implements BudgetRepository {
   async listForUser(userId: string): Promise<Budget[]> {
@@ -10,11 +10,11 @@ class PrismaBudgetRepository implements BudgetRepository {
     });
   }
 
-  async listWithSpending(userId: string, from: Date, to: Date): Promise<BudgetSpendingRow[]> {
+  async listWithSpending(userId: string, from: Date, to: Date): Promise<BudgetSpending> {
     const budgets = await this.listForUser(userId);
-    if (budgets.length === 0) return [];
+    if (budgets.length === 0) return { budgets, spending: [] };
     const spending = await prisma.transaction.groupBy({
-      by: ['categoryId'],
+      by: ['categoryId', 'currency'],
       _sum: { amount: true },
       where: {
         userId,
@@ -24,13 +24,12 @@ class PrismaBudgetRepository implements BudgetRepository {
         occurredAt: { gte: from, lt: to },
       },
     });
-    const spentByCategory = new Map(
-      spending.map((row) => [row.categoryId, row._sum.amount ?? new Prisma.Decimal(0)]),
-    );
-    return budgets.map((budget) => ({
-      budget,
-      spentAmount: (spentByCategory.get(budget.categoryId) ?? new Prisma.Decimal(0)).toString(),
-    }));
+    return {
+      budgets,
+      spending: spending.flatMap((row) => row.categoryId
+        ? [{ categoryId: row.categoryId, currency: row.currency, amount: row._sum.amount?.toString() ?? '0' }]
+        : []),
+    };
   }
 
   async listYearWithSpending(userId: string, from: Date, to: Date): Promise<BudgetYearSpending> {
@@ -44,7 +43,7 @@ class PrismaBudgetRepository implements BudgetRepository {
         categoryId: { in: budgets.map((budget) => budget.categoryId) },
         occurredAt: { gte: from, lt: to },
       },
-      select: { categoryId: true, occurredAt: true, amount: true },
+      select: { categoryId: true, occurredAt: true, currency: true, amount: true },
     });
     return {
       budgets,
@@ -52,6 +51,7 @@ class PrismaBudgetRepository implements BudgetRepository {
         ? [{
             categoryId: transaction.categoryId,
             occurredAt: transaction.occurredAt,
+            currency: transaction.currency,
             amount: transaction.amount.toString(),
           }]
         : []),

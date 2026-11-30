@@ -22,6 +22,11 @@ export interface AccountSummaryDTO extends AccountDTO {
   incomeThisMonth: string;
   expenseThisMonth: string;
   netThisMonth: string;
+  /**
+   * Estimated current balance in the user's base currency, at the latest rate.
+   * Null when the account already uses the base currency or rates are unavailable.
+   */
+  baseCurrencyBalance: string | null;
 }
 
 export function toAccountDTO(account: Account): AccountDTO {

@@ -2,12 +2,19 @@ import type { AuthContext } from '@/utils/auth-context';
 import { NotFoundError, ValidationError } from '@/utils/app-error';
 import type { Page } from '@/utils/pagination';
 import { clampPageSize } from '@/utils/pagination';
+import { fromUnits, toUnits, type CurrencyAmount } from '@/utils/money';
 import { accountService } from '@/services/account.service';
+import { fxService, type MoneyConverter } from '@/services/fx.service';
 import { categoryService } from '@/services/category.service';
 import { balanceService } from '@/services/balance.service';
 import { transactionRepository } from '@/repositories/transaction.prisma';
-import type { TransactionRepository } from '@/repositories/transaction.repository';
+import type {
+  CategoryCurrencyTotal,
+  TransactionRepository,
+  TypeCurrencyTotal,
+} from '@/repositories/transaction.repository';
 import { toTransactionDTO, type TransactionDTO } from '@/dto/transaction.dto';
+import type { AccountDTO } from '@/dto/account.dto';
 import type {
   CreateTransactionInput,
   CreateTransferInput,
@@ -22,6 +29,45 @@ import type {
  */
 /** Page size for the month/year transaction list (keyset-paginated). */
 const MONTH_PAGE_SIZE = 100;
+
+const INFLOW_TYPES = ['INCOME', 'TRANSFER_IN'];
+const OUTFLOW_TYPES = ['EXPENSE', 'TRANSFER_OUT'];
+
+/**
+ * Period totals and running balances. Every money field is in `currency`: the
+ * scoped account's own currency, or the user's base currency for the
+ * all-accounts view (other currencies converted at the latest estimated rate).
+ */
+export interface MonthSummary {
+  currency: string;
+  /** Date of the exchange rates used, or null when nothing was converted. */
+  ratesAsOf: string | null;
+  /** Period income (debit). */
+  income: string;
+  /** Period expense (credit). */
+  expense: string;
+  /** income - expense. */
+  net: string;
+  /** Balance at the start of the period (computed, or the user override). */
+  startingBalance: string;
+  /** startingBalance + every balance movement in the period. */
+  currentBalance: string;
+  /** True when the starting balance came from a user override (not computed). */
+  isManualStart: boolean;
+}
+
+export interface CategorySummaryRow {
+  categoryId: string | null;
+  type: 'INCOME' | 'EXPENSE';
+  amount: string;
+}
+
+/** Raw per-currency inputs for a period summary, before conversion. */
+interface PeriodTotals {
+  openings: CurrencyAmount[];
+  period: TypeCurrencyTotal[];
+  before: TypeCurrencyTotal[];
+}
 
 export class TransactionService {
   constructor(private readonly repo: TransactionRepository) {}
@@ -53,9 +99,10 @@ export class TransactionService {
 
   /**
    * Move money between two of the caller's own accounts as one atomic unit.
-   * Both accounts must be owned by the caller and share a currency (cross-currency
-   * transfers need an FX policy that does not exist yet). The repository writes
-   * the two legs in a single DB transaction.
+   * When the accounts use different currencies the caller supplies the amount
+   * received (`toAmount`) — the rate actually applied by their bank — so each
+   * leg is recorded in its own account's currency. The repository writes the
+   * two legs in a single DB transaction.
    */
   async createTransfer(
     ctx: AuthContext,
@@ -65,11 +112,21 @@ export class TransactionService {
       accountService.getOwned(ctx, input.fromAccountId),
       accountService.getOwned(ctx, input.toAccountId),
     ]);
-    if (from.currency !== to.currency) {
-      throw new ValidationError(
-        { toAccountId: ['Both accounts must use the same currency'] },
-        'Cross-currency transfers are not supported',
-      );
+    let toAmount = input.amount;
+    if (from.currency === to.currency) {
+      if (input.toAmount !== undefined && toUnits(input.toAmount) !== toUnits(input.amount)) {
+        throw new ValidationError(
+          { toAmount: ['Both accounts use the same currency, so the amounts must match'] },
+        );
+      }
+    } else {
+      if (input.toAmount === undefined || toUnits(input.toAmount) <= 0n) {
+        throw new ValidationError(
+          { toAmount: [`Enter the amount received in ${to.currency}`] },
+          'A cross-currency transfer needs the amount received',
+        );
+      }
+      toAmount = input.toAmount;
     }
 
     const legs = await this.repo.createTransfer({
@@ -78,6 +135,8 @@ export class TransactionService {
       toAccountId: input.toAccountId,
       amount: input.amount,
       currency: from.currency,
+      toAmount,
+      toCurrency: to.currency,
       description: input.description,
       occurredAt: input.occurredAt,
       idempotencyKey: input.idempotencyKey,
@@ -118,28 +177,18 @@ export class TransactionService {
     accountId?: string,
     period: 'month' | 'year' = 'month',
     cursor?: string,
-  ): Promise<{
+  ): Promise<MonthSummary & {
     items: TransactionDTO[];
     nextCursor: string | null;
-    income: string;
-    expense: string;
-    net: string;
-    startingBalance: string;
-    currentBalance: string;
-    isManualStart: boolean;
-    categorySummary: Array<{
-      categoryId: string | null;
-      type: 'INCOME' | 'EXPENSE';
-      amount: string;
-    }>;
+    categorySummary: CategorySummaryRow[];
   }> {
     if (categoryId) {
       await categoryService.assertOwned(ctx, categoryId);
     }
     // The account filter narrows the transaction list, per-category totals AND the
     // summary to one account. Fetching it both proves ownership (blocking scoping
-    // by an account the caller doesn't own) and gives us its opening balance — the
-    // baseline for that account's running balance.
+    // by an account the caller doesn't own) and gives us its opening balance and
+    // currency — the baseline and display currency for that account's view.
     const account = accountId ? await accountService.getOwned(ctx, accountId) : null;
     const isYear = period === 'year';
     const from = new Date(Date.UTC(year, isYear ? 0 : month, 1));
@@ -147,22 +196,32 @@ export class TransactionService {
     // Per-account summaries use the account's own opening balance and ignore the
     // user-set starting-balance override (an all-accounts, per-month concept). A
     // year view always uses the computed running balance.
-    const [openingTotal, override] = await Promise.all([
-      account ? Promise.resolve(account.balance) : accountService.totalBalance(ctx),
-      isYear || account ? Promise.resolve(null) : balanceService.getStartingBalance(ctx, year, month),
-    ]);
+    const override = isYear || account ? null : await balanceService.getStartingBalance(ctx, year, month);
     // Keyset pagination: fetch one extra row to know whether another page exists.
     const seek = decodeCursor(cursor);
-    const [rows, summary, categorySummary] = await Promise.all([
+    const [rows, totals, categoryRows] = await Promise.all([
       this.repo.list({ userId: ctx.userId, from, to, categoryId, accountId, cursor: seek, pageSize: MONTH_PAGE_SIZE + 1 }),
-      this.repo.monthSummary(ctx.userId, from, to, openingTotal, override, accountId),
-      this.repo.monthCategorySummary(ctx.userId, from, to, categoryId, accountId),
+      this.loadPeriodTotals(ctx, from, to, account, override),
+      this.repo.categoryTotals(ctx.userId, from, to, categoryId, accountId),
     ]);
+    const converter = await fxService.converter(account?.currency ?? ctx.baseCurrency, [
+      ...periodCurrencies(totals),
+      ...categoryRows.map((row) => row.currency),
+    ]);
+    const summary = composeSummary(totals, converter, account !== null, override);
+    const categorySummary = mergeCategoryTotals(categoryRows, converter);
+
     const hasMore = rows.length > MONTH_PAGE_SIZE;
     const items = hasMore ? rows.slice(0, MONTH_PAGE_SIZE) : rows;
     const last = items.at(-1);
     const nextCursor = hasMore && last ? encodeCursor(last.occurredAt, last.id) : null;
-    return { items: items.map(toTransactionDTO), nextCursor, ...summary, categorySummary };
+    return {
+      items: items.map(toTransactionDTO),
+      nextCursor,
+      ...summary,
+      categorySummary,
+      ratesAsOf: converter.ratesAsOf,
+    };
   }
 
   /**
@@ -175,25 +234,37 @@ export class TransactionService {
     year: number,
     month: number,
     accountId?: string,
-  ): Promise<{
-    income: string;
-    expense: string;
-    net: string;
-    startingBalance: string;
-    currentBalance: string;
-    isManualStart: boolean;
-  }> {
+  ): Promise<MonthSummary> {
     // Fetching the account proves ownership and gives its opening balance.
     const account = accountId ? await accountService.getOwned(ctx, accountId) : null;
     const from = new Date(Date.UTC(year, month, 1));
     const to = new Date(Date.UTC(year, month + 1, 1));
-    // Baseline = account opening balance (scoped) or sum of all openings; the
-    // per-month override is an all-accounts concept and is skipped when scoped.
-    const [openingTotal, override] = await Promise.all([
-      account ? Promise.resolve(account.balance) : accountService.totalBalance(ctx),
-      account ? Promise.resolve(null) : balanceService.getStartingBalance(ctx, year, month),
+    // The per-month override is an all-accounts concept and is skipped when scoped.
+    const override = account ? null : await balanceService.getStartingBalance(ctx, year, month);
+    const totals = await this.loadPeriodTotals(ctx, from, to, account, override);
+    const converter = await fxService.converter(account?.currency ?? ctx.baseCurrency, periodCurrencies(totals));
+    return composeSummary(totals, converter, account !== null, override);
+  }
+
+  /** Opening balances plus per-currency activity in, and (if needed) before, the period. */
+  private async loadPeriodTotals(
+    ctx: AuthContext,
+    from: Date,
+    to: Date,
+    account: AccountDTO | null,
+    override: string | null,
+  ): Promise<PeriodTotals> {
+    const [openings, period, before] = await Promise.all([
+      account
+        ? Promise.resolve([{ currency: account.currency, amount: account.balance }])
+        : accountService.openingBalances(ctx),
+      this.repo.totalsByTypeAndCurrency(ctx.userId, { from, to }, account?.id),
+      // A user override replaces the computed start, so prior history is unneeded.
+      override === null
+        ? this.repo.totalsByTypeAndCurrency(ctx.userId, { to: from }, account?.id)
+        : Promise.resolve([]),
     ]);
-    return this.repo.monthSummary(ctx.userId, from, to, openingTotal, override, accountId);
+    return { openings, period, before };
   }
 
   async assertOwned(ctx: AuthContext, id: string): Promise<void> {
@@ -250,3 +321,57 @@ function decodeCursor(raw?: string): { occurredAt: Date; id: string } | undefine
 }
 
 export const transactionService = new TransactionService(transactionRepository);
+
+function periodCurrencies(totals: PeriodTotals): string[] {
+  return [...totals.openings, ...totals.period, ...totals.before].map((row) => row.currency);
+}
+
+/**
+ * Fold per-currency totals into one summary in the converter's currency.
+ *
+ * Scoped to one account, a transfer counts as income (received) or expense
+ * (sent) on that account. The all-accounts view keeps income/expense pure —
+ * internal transfers would otherwise inflate both totals with money that never
+ * left the user's control — but transfers still move the balance. Same-currency
+ * legs cancel exactly; cross-currency legs leave the estimated FX difference.
+ */
+function composeSummary(
+  totals: PeriodTotals,
+  converter: MoneyConverter,
+  scopedToAccount: boolean,
+  override: string | null,
+): MonthSummary {
+  const sumOf = (rows: TypeCurrencyTotal[], types: string[]) =>
+    converter.sumUnits(rows.filter((row) => types.includes(row.type)));
+  const movement = (rows: TypeCurrencyTotal[]) => sumOf(rows, INFLOW_TYPES) - sumOf(rows, OUTFLOW_TYPES);
+
+  const income = sumOf(totals.period, scopedToAccount ? INFLOW_TYPES : ['INCOME']);
+  const expense = sumOf(totals.period, scopedToAccount ? OUTFLOW_TYPES : ['EXPENSE']);
+  const startingBalance = override !== null
+    ? toUnits(override)
+    : converter.sumUnits(totals.openings) + movement(totals.before);
+  const currentBalance = startingBalance + movement(totals.period);
+
+  return {
+    currency: converter.target,
+    ratesAsOf: converter.ratesAsOf,
+    income: fromUnits(income),
+    expense: fromUnits(expense),
+    net: fromUnits(income - expense),
+    startingBalance: fromUnits(startingBalance),
+    currentBalance: fromUnits(currentBalance),
+    isManualStart: !scopedToAccount && override !== null,
+  };
+}
+
+/** Collapse per-currency category rows into one converted row per (category, type). */
+export function mergeCategoryTotals(rows: CategoryCurrencyTotal[], converter: MoneyConverter): CategorySummaryRow[] {
+  const merged = new Map<string, { categoryId: string | null; type: 'INCOME' | 'EXPENSE'; units: bigint }>();
+  for (const row of rows) {
+    const key = `${row.categoryId ?? ''}|${row.type}`;
+    const entry = merged.get(key) ?? { categoryId: row.categoryId, type: row.type, units: 0n };
+    entry.units += converter.units(row.amount, row.currency);
+    merged.set(key, entry);
+  }
+  return [...merged.values()].map(({ categoryId, type, units }) => ({ categoryId, type, amount: fromUnits(units) }));
+}

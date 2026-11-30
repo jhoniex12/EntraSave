@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { api } from '@/lib/endpoints';
 import { ApiError } from '@/lib/api';
 import type { AccountDTO, BudgetStatusDTO, CategoryDTO, MonthResponse, TransactionDTO } from '@/lib/types';
-import { formatMoney, toDateTimeLocalValue, dateTimeLocalToISO } from '@/lib/format';
+import { formatMoney, formatRateDate, toDateTimeLocalValue, dateTimeLocalToISO } from '@/lib/format';
 import { useAuth } from '@/auth/auth-context';
 import { Modal } from '@/components/modal';
 import { BudgetSummary } from '@/components/budget-summary';
@@ -13,7 +13,9 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 
 export function TransactionsPage() {
   const { user } = useAuth();
-  const currency = user?.baseCurrency ?? 'AUD';
+  // Budgets are always in the base currency. Summary figures arrive in the
+  // server-chosen currency: the filtered account's own, or base for all accounts.
+  const baseCurrency = user?.baseCurrency ?? 'AUD';
   const [searchParams, setSearchParams] = useSearchParams();
 
   const now = new Date();
@@ -150,6 +152,7 @@ export function TransactionsPage() {
     : String(filteredRows.reduce((sum, s) => sum + Number(s.amount), 0));
   const filteredKind = filteredRows[0]?.type ?? filteredCategory?.kind;
   const filteredBudget = categoryId ? budgets.find((b) => b.categoryId === categoryId) : undefined;
+  const currency = data?.currency ?? baseCurrency;
 
   // Client-side search + ordering over the already-loaded page(s). Server keyset
   // pagination is preserved: "Load more" fetches the next page, which then flows
@@ -178,7 +181,8 @@ export function TransactionsPage() {
 
   // Amounts arrive as decimal strings. Keep the list total in fixed-scale
   // integer units so searching never introduces floating-point money errors.
-  // Each currency remains separate because the app does not perform FX conversion.
+  // Each currency stays separate: this is a literal sum of the listed rows, so it
+  // never mixes in estimated exchange rates.
   const visibleTotals = useMemo(() => {
     const totals = new Map<string, bigint>();
     for (const transaction of visibleItems) {
@@ -232,6 +236,7 @@ export function TransactionsPage() {
               <StatTile label="Expense" value={`-${formatMoney(data.expense, currency)}`} tone="rose" icon={<ArrowDownIcon />} />
               <StatTile label={period === 'year' ? 'Net this year' : 'Net this month'} value={`${Number(data.net) >= 0 ? '+' : ''}${formatMoney(data.net, currency)}`} tone={Number(data.net) >= 0 ? 'emerald' : 'rose'} icon={<TrendIcon />} />
             </div>
+            {data.ratesAsOf && <p className="px-2 pb-1 pt-2 text-[11px] text-neutral-400 sm:text-xs">Totals in {currency}. Other currencies are converted at estimated exchange rates from {formatRateDate(data.ratesAsOf)}.</p>}
             {period === 'month' && budgets.length > 0 && (
               <div className="mt-1 border-t border-neutral-100 pt-1">
                 <button type="button" onClick={() => setShowBudgets((value) => !value)} aria-expanded={showBudgets} aria-controls="budget-overview-panel" className="flex w-full items-center justify-center gap-1.5 rounded-2xl px-3 py-2 text-sm font-medium text-emerald-700 transition hover:bg-emerald-50">
@@ -245,7 +250,7 @@ export function TransactionsPage() {
 
         {period === 'month' && showBudgets && budgets.length > 0 && (
           <div id="budget-overview-panel">
-            <BudgetSummary budgets={budgets} names={categoryName} currency={currency} selectedCategoryId={categoryId} onSelectCategory={setCategoryId} />
+            <BudgetSummary budgets={budgets} names={categoryName} currency={baseCurrency} selectedCategoryId={categoryId} onSelectCategory={setCategoryId} />
           </div>
         )}
 
@@ -260,7 +265,7 @@ export function TransactionsPage() {
               <div className="mt-3">
                 <div className="mb-1 flex items-center justify-between text-xs text-neutral-500">
                   <span>Budget</span>
-                  <span className="tabular-nums">{formatMoney(filteredBudget.spentAmount, currency)} of {formatMoney(filteredBudget.budgetAmount, currency)} ({filteredBudget.usagePercent.toFixed(0)}%)</span>
+                  <span className="tabular-nums">{formatMoney(filteredBudget.spentAmount, baseCurrency)} of {formatMoney(filteredBudget.budgetAmount, baseCurrency)} ({filteredBudget.usagePercent.toFixed(0)}%)</span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-neutral-200">
                   <div className={`h-full rounded-full ${filteredBudget.status === 'OVER' ? 'bg-rose-500' : filteredBudget.status === 'NEAR' ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${Math.min(filteredBudget.usagePercent, 100)}%` }} />
@@ -640,6 +645,46 @@ function TransactionForm({ accounts, categories, onClose, onSaved }: {
   const effectiveToAccountId = toOptions.some((account) => account.id === toAccountId)
     ? toAccountId
     : (toOptions[0]?.id ?? '');
+  const toCurrency = accounts.find((account) => account.id === effectiveToAccountId)?.currency ?? '';
+  // Between accounts in different currencies, the user records the amount that
+  // actually arrived. It is prefilled with an estimate until they edit it.
+  const crossCurrency = isTransfer && Boolean(selectedCurrency) && Boolean(toCurrency) && selectedCurrency !== toCurrency;
+  const [amount, setAmount] = useState('');
+  const [toAmount, setToAmount] = useState('');
+  const [toAmountEdited, setToAmountEdited] = useState(false);
+  const [estimate, setEstimate] = useState<{ amount: string; ratesAsOf: string | null } | null>(null);
+  const [estimateError, setEstimateError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setToAmountEdited(false);
+    setToAmount('');
+    setEstimate(null);
+  }, [selectedCurrency, toCurrency]);
+
+  useEffect(() => {
+    setEstimateError(null);
+    if (!crossCurrency || !/^\d{1,15}(\.\d{1,4})?$/.test(amount.trim())) {
+      setEstimate(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      api.fx.convert({ amount: amount.trim(), from: selectedCurrency, to: toCurrency })
+        .then((result) => {
+          if (cancelled) return;
+          const rounded = roundToCurrency(result.amount, toCurrency);
+          setEstimate({ amount: rounded, ratesAsOf: result.ratesAsOf });
+          if (!toAmountEdited) setToAmount(rounded);
+        })
+        .catch((err) => {
+          if (!cancelled) setEstimateError(err instanceof ApiError ? err.message : 'Could not estimate the exchange rate.');
+        });
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [amount, crossCurrency, selectedCurrency, toCurrency, toAmountEdited]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -679,6 +724,7 @@ function TransactionForm({ accounts, categories, onClose, onSaved }: {
           fromAccountId: accountId,
           toAccountId: effectiveToAccountId,
           amount: String(f.get('amount')),
+          toAmount: crossCurrency ? toAmount.trim() : undefined,
           description: String(f.get('description') || '') || undefined,
           occurredAt: dateTimeLocalToISO(String(f.get('occurredAt'))),
           idempotencyKey: idempotencyKey.current,
@@ -723,7 +769,21 @@ function TransactionForm({ accounts, categories, onClose, onSaved }: {
             <label className="block"><span className="mb-1.5 flex items-center justify-between gap-3 text-sm font-medium text-neutral-700"><span>Category</span><Link to="/settings/categories" className="text-xs font-semibold text-emerald-600 transition hover:text-emerald-700 hover:underline">Add or edit categories in Settings →</Link></span><select name="categoryId" defaultValue="" className="min-h-12 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2.5 text-neutral-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">{visibleCategories.length === 0 ? <option value="">No categories available — add one in Settings</option> : <option value="">Select a category</option>}{visibleCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
           )}
 
-          <label className="block"><span className="mb-1.5 block text-sm font-medium text-neutral-700">Amount</span><div className="flex min-h-12 items-center rounded-xl border border-neutral-300 px-3 transition focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-100"><span className="select-none pr-2 text-sm font-semibold text-neutral-400">{selectedCurrency || '—'}</span><input name="amount" inputMode="decimal" placeholder="0.00" autoFocus required className="min-w-0 flex-1 bg-transparent py-2.5 text-neutral-900 outline-none" /></div></label>
+          <label className="block"><span className="mb-1.5 block text-sm font-medium text-neutral-700">Amount</span><div className="flex min-h-12 items-center rounded-xl border border-neutral-300 px-3 transition focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-100"><span className="select-none pr-2 text-sm font-semibold text-neutral-400">{selectedCurrency || '—'}</span><input name="amount" inputMode="decimal" placeholder="0.00" autoFocus required value={amount} onChange={(event) => setAmount(event.target.value)} className="min-w-0 flex-1 bg-transparent py-2.5 text-neutral-900 outline-none" /></div></label>
+          {crossCurrency && (
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-medium text-neutral-700">Amount received</span>
+              <div className="flex min-h-12 items-center rounded-xl border border-neutral-300 px-3 transition focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-100"><span className="select-none pr-2 text-sm font-semibold text-neutral-400">{toCurrency}</span><input name="toAmount" inputMode="decimal" placeholder="0.00" required value={toAmount} onChange={(event) => { setToAmount(event.target.value); setToAmountEdited(true); }} className="min-w-0 flex-1 bg-transparent py-2.5 text-neutral-900 outline-none" /></div>
+              <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-neutral-400">
+                {estimateError
+                  ? <span className="text-amber-700">{estimateError} Enter the amount received.</span>
+                  : estimate
+                    ? <span>Estimated {formatMoney(estimate.amount, toCurrency)}{estimate.ratesAsOf ? ` at the ${formatRateDate(estimate.ratesAsOf)} reference rate` : ''}. Enter what actually arrived if your bank used a different rate.</span>
+                    : <span>Enter the amount that arrived in {toCurrency}.</span>}
+                {estimate && toAmountEdited && toAmount !== estimate.amount && <button type="button" onClick={() => { setToAmount(estimate.amount); setToAmountEdited(false); }} className="min-h-6 font-semibold text-emerald-600 hover:underline">Use estimate</button>}
+              </span>
+            </label>
+          )}
           <label className="block"><span className="mb-1.5 block text-sm font-medium text-neutral-700">Description <span className="font-normal text-neutral-400">(optional)</span></span><input name="description" placeholder="What was this for?" maxLength={200} className="min-h-12 w-full rounded-xl border border-neutral-300 px-3 py-2.5 text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></label>
           <label className="block"><span className="mb-1.5 block text-sm font-medium text-neutral-700">Date and time</span><input name="occurredAt" type="datetime-local" required defaultValue={toDateTimeLocalValue(new Date())} className="min-h-12 w-full rounded-xl border border-neutral-300 px-3 py-2.5 text-neutral-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></label>
           {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
@@ -761,4 +821,14 @@ function scaledIntegerToMoney(value: bigint): string {
   const whole = absolute / MONEY_SCALE;
   const fraction = (absolute % MONEY_SCALE).toString().padStart(4, '0');
   return `${negative ? '-' : ''}${whole.toString()}.${fraction}`;
+}
+
+/** Round a Decimal string to the currency's minor units (2dp; 0 for JPY), half up. */
+function roundToCurrency(value: string, currency: string): string {
+  const digits = new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  const units = moneyToScaledInteger(value);
+  const step = 10n ** BigInt(4 - Math.min(digits, 4));
+  const rounded = ((units + step / 2n) / step) * step;
+  const text = scaledIntegerToMoney(rounded);
+  return digits === 0 ? text.split('.')[0] ?? text : text.slice(0, text.length - (4 - digits));
 }

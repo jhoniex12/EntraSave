@@ -23,6 +23,16 @@ export function formatMoney(value: string, currency = 'AUD'): string {
   );
 }
 
+/** "2026-11-27" -> "27 Nov 2026", for exchange-rate dates. */
+export function formatRateDate(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-AU', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', {
     year: 'numeric',

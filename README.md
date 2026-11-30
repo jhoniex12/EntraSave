@@ -15,6 +15,8 @@ Project guidance:
 
 - Credential, Google, and Facebook sign-in
 - Account creation, editing, opening balances, archiving, and deletion
+- Per-account currencies, with all-account totals converted to your base
+  currency at estimated exchange rates
 - Income and expense transactions
 - Transaction editing, deletion, monthly navigation, and category filtering
 - Manual monthly starting balances

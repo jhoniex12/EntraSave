@@ -16,6 +16,8 @@ export interface DashboardSummaryDTO {
   totalBalance: string;
   accountCount: number;
   currency: string;
+  /** Date of the exchange rates used for converted totals, or null if none were converted. */
+  ratesAsOf: string | null;
   incomeThisMonth: string;
   expenseThisMonth: string;
   netThisMonth: string;

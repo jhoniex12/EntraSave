@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '@/lib/endpoints';
 import { ApiError } from '@/lib/api';
 import type { AccountDTO, BudgetStatusDTO, CategoryDTO, DashboardSummaryDTO, TransactionDTO } from '@/lib/types';
-import { formatMoney } from '@/lib/format';
+import { formatMoney, formatRateDate } from '@/lib/format';
 import { CategorySummary } from '@/components/category-summary';
 import { BudgetSummary } from '@/components/budget-summary';
 import { SpendingOverview } from '@/components/spending-overview';
@@ -64,6 +64,8 @@ export function DashboardPage() {
   if (!summary) return null;
 
   const currency = summary.currency;
+  // Budgets are always set in the base currency, even when one account is selected.
+  const baseCurrency = user?.baseCurrency ?? currency;
   const currentYear = new Date().getUTCFullYear();
   const overviewLabel = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const net = period === 'month' ? summary.netThisMonth : summary.yearToDate.net;
@@ -110,7 +112,8 @@ export function DashboardPage() {
             <button type="button" onClick={() => setPeriod('year')} aria-pressed={period === 'year'} className={`min-h-10 rounded-lg px-5 text-sm font-semibold transition ${period === 'year' ? 'bg-white text-emerald-700 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}>Year</button>
           </div>
         </div>
-        {accountId && <p className="mt-2 px-0.5 text-xs text-neutral-500">Showing balances and totals for {accountName.get(accountId) ?? 'this account'} only.</p>}
+        {accountId && <p className="mt-2 px-0.5 text-xs text-neutral-500">Showing balances and totals for {accountName.get(accountId) ?? 'this account'} only{currency !== baseCurrency ? `, in ${currency}` : ''}.</p>}
+        {summary.ratesAsOf && <p className="mt-2 px-0.5 text-xs text-neutral-500">Totals in {currency}. Other currencies are converted at estimated exchange rates from {formatRateDate(summary.ratesAsOf)}.</p>}
       </section>
 
       <section className="rounded-3xl border border-neutral-200/80 bg-white p-2 shadow-sm sm:p-3">
@@ -136,7 +139,7 @@ export function DashboardPage() {
       {period === 'month' ? (
         <div className="grid min-w-0 items-start gap-6 lg:grid-cols-2">
           <CategorySummary items={summary.categoryBreakdown} names={categoryName} budgets={budgets} currency={currency} periodLabel={period} showBudget={false} />
-          <BudgetSummary budgets={budgets} names={categoryName} currency={currency} />
+          <BudgetSummary budgets={budgets} names={categoryName} currency={baseCurrency} />
         </div>
       ) : (
         <CategorySummary items={summary.yearToDateCategoryBreakdown} names={categoryName} budgets={budgets} currency={currency} periodLabel={period} showBudget={false} />

@@ -6,6 +6,7 @@ import type {
   CreateAccountData,
   UpdateAccountData,
 } from '@/repositories/account.repository';
+import type { CurrencyAmount } from '@/utils/money';
 
 /**
  * Accounts — Prisma adapter (ARCHITECTURE.md §1, §11). The ONLY place Prisma is
@@ -44,14 +45,6 @@ class PrismaAccountRepository implements AccountRepository {
 
   private findByIdempotencyKey(userId: string, idempotencyKey: string): Promise<Account | null> {
     return prisma.account.findFirst({ where: { userId, idempotencyKey } });
-  }
-
-  async hasAccounts(userId: string): Promise<boolean> {
-    const existing = await prisma.account.findFirst({
-      where: { userId, deletedAt: null },
-      select: { id: true },
-    });
-    return existing !== null;
   }
 
   async countForUser(userId: string): Promise<number> {
@@ -143,25 +136,39 @@ class PrismaAccountRepository implements AccountRepository {
     });
   }
 
-  async totalBalance(userId: string): Promise<string> {
-    const result = await prisma.account.aggregate({
+  async openingBalancesByCurrency(userId: string): Promise<CurrencyAmount[]> {
+    const rows = await prisma.account.groupBy({
+      by: ['currency'],
       _sum: { balance: true },
       where: { userId, deletedAt: null },
     });
-    return result._sum.balance?.toString() ?? '0';
+    return rows.map((row) => ({
+      currency: row.currency,
+      amount: row._sum.balance?.toString() ?? '0',
+    }));
   }
 
   async update(userId: string, id: string, data: UpdateAccountData): Promise<Account> {
-    // updateMany enforces ownership in the WHERE; a direct update(by id) would not.
-    const result = await prisma.account.updateMany({
-      where: { id, userId, deletedAt: null },
-      data,
+    return prisma.$transaction(async (tx) => {
+      // updateMany enforces ownership in the WHERE; a direct update(by id) would not.
+      const result = await tx.account.updateMany({
+        where: { id, userId, deletedAt: null },
+        data,
+      });
+      if (result.count === 0) {
+        throw new Error('ACCOUNT_NOT_FOUND'); // mapped to NotFoundError in the service
+      }
+      // A transaction's currency always mirrors its account's, so a relabel
+      // carries through to every row (including soft-deleted history).
+      if (data.currency) {
+        await tx.transaction.updateMany({
+          where: { userId, accountId: id },
+          data: { currency: data.currency },
+        });
+      }
+      // Safe to read back: ownership already proven above.
+      return tx.account.findFirstOrThrow({ where: { id, userId } });
     });
-    if (result.count === 0) {
-      throw new Error('ACCOUNT_NOT_FOUND'); // mapped to NotFoundError in the service
-    }
-    // Safe to read back: ownership already proven above.
-    return prisma.account.findFirstOrThrow({ where: { id, userId } });
   }
 
   async setPositions(userId: string, orderedIds: string[]): Promise<void> {
