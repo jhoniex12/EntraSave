@@ -130,6 +130,10 @@ DTOs. It must not reach into another feature's repository implementation.
 ## UI changes
 
 - Reuse existing visual primitives and utility patterns.
+- New UI uses the design tokens (`bg-card`, `text-ink`, `text-muted`,
+  `border-line`, `money`, `down`, `warn`; see `client/tailwind.config.ts` and
+  `client/src/index.css`). Each token has a light and a dark value; never add a
+  raw hex colour. Shared primitives live in `client/src/components/ui.tsx`.
 - Keep touch targets at least 44px where practical.
 - Test both below and above the `sm` breakpoint.
 - Avoid horizontal page overflow. Use `min-w-0`, truncation, or contained

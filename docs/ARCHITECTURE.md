@@ -298,6 +298,81 @@ incompatible budget.
 
 ### Dashboard
 
+The dashboard answers one question: "am I saving this month, and is any
+spending over budget?" It loads account summaries, categories, recent
+transactions, budget status, and an aggregate dashboard response.
+
+- Header: account filter, Month/Year switch, an "est." currency pill when
+  totals include converted amounts, and Add transaction.
+- KPI cards: balance, income, expenses, net, savings rate. Each has one neutral
+  baseline: the previous month in Month mode, the monthly average in Year mode.
+  The current month is unfinished, so it is never coloured against a full month.
+- Budgets: this month's spending against each budget, most-used first. A
+  near-limit bar is amber; an over-budget bar is red with a ▲ and the limit
+  marked. Each row opens that category's transactions.
+- Categories: a ranked list with share bars (Spending / Income), following the
+  period switch; the rows plus "Other" sum to the period total.
+- Cash flow: income vs expenses per month, January to now; the current month is
+  dashed.
+- Recent activity, and account balances ranked in the base currency.
+
+The server constructs trend ranges from January through the current UTC month.
+Explanations live in tooltips (`data-tip`, rendered by `TooltipHost`), not as
+sentences on the page.
+
+### Password vault
+
+- `VaultKey`: one row per user holding the scheme (`PIN`, or legacy
+  `PASSWORD`), PBKDF2 salt/iterations, the peppered PIN verifier, the wrapped
+  vault secret, the wrong-PIN counter and lock time, and a `keyVersion`
+  counter. Legacy rows also hold a client-checked AES-GCM verifier.
+- `VaultItem`: one opaque AES-GCM ciphertext and IV per saved entry.
+
+## 7. Feature behavior
+
+### Accounts
+
+Accounts support creation, renaming, type changes, opening-balance changes,
+archive/unarchive, deletion, active summaries, and per-account balance totals.
+All account and transaction effects remain owner-scoped.
+
+Each account has its own currency, chosen at creation (default: the base
+currency). Changing an existing account's currency is a relabel for correcting
+mistakes: the account and all of its transactions take the new code in one
+database transaction, and amounts are not converted. Account summaries include
+an estimated base-currency balance for accounts in another currency.
+
+### Transactions and monthly balances
+
+Transactions support creation, editing, deletion, income/expense categories,
+monthly navigation, category filtering, and budget alerts. Monthly summaries
+include starting balance, current balance, income, expense, net, manual-start
+state, and category aggregation.
+
+Summaries scoped to one account are in that account's currency. All-account
+summaries are in the base currency (see Currencies and exchange rates). Month
+responses carry `currency` and `ratesAsOf` so the client labels them correctly.
+
+Transfers move money between two owned accounts as two linked legs written in
+one database transaction. When the accounts use different currencies the user
+supplies the amount received; each leg is stored in its own account's currency.
+Across all accounts, transfers are excluded from income/expense but still move
+the balance, so a cross-currency transfer leaves only its estimated FX
+difference.
+
+The mobile center button and dashboard Add Transaction entry use the same
+`add=1` route trigger for the Add Transaction dialog.
+
+### Categories and budgets
+
+Categories are ordered per user and may be sorted or dragged. Expense categories
+may have a monthly budget, set in the base currency. Budget status is SAFE, NEAR,
+or OVER based on monthly expense aggregation, with spending in other currencies
+converted at estimated rates. Changing a budgeted category to income clears the
+incompatible budget.
+
+### Dashboard
+
 The dashboard loads accounts, categories, recent transactions, budget status,
 and an aggregate dashboard response.
 

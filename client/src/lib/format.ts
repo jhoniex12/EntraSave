@@ -23,6 +23,44 @@ export function formatMoney(value: string, currency = 'AUD'): string {
   );
 }
 
+/**
+ * Card precision: whole units from 1,000 up ("₱142,350"), the currency's own
+ * minor units below that. The exact value belongs in the tooltip.
+ */
+export function formatMoneyShort(value: string, currency = 'AUD'): string {
+  const n = Number(value);
+  const safe = Number.isFinite(n) ? n : 0;
+  // Set both bounds: older Safari throws a RangeError when max < the currency's default min.
+  const whole = Math.abs(safe) >= 1000 ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {};
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency, ...whole }).format(safe);
+}
+
+/** Axis labels: "₱150K", "A$1.2M". */
+export function formatMoneyCompact(value: number, currency = 'AUD'): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
+/** "+₱42,650" / "−₱1,200" (true minus sign), for nets and signed movements. */
+export function formatSignedMoney(value: string, currency = 'AUD', short = true): string {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n === 0) return short ? formatMoneyShort('0', currency) : formatMoney('0', currency);
+  const abs = String(Math.abs(n));
+  return `${n > 0 ? '+' : '−'}${short ? formatMoneyShort(abs, currency) : formatMoney(abs, currency)}`;
+}
+
+/** Share of a total: never "0.0%" for a real but tiny share. */
+export function formatShare(pct: number): string {
+  if (!Number.isFinite(pct) || pct <= 0) return '0%';
+  if (pct < 0.1) return '<0.1%';
+  if (pct < 1) return `${pct.toFixed(1)}%`;
+  return `${Math.round(pct)}%`;
+}
+
 /** "2026-11-27" -> "27 Nov 2026", for exchange-rate dates. */
 export function formatRateDate(day: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-AU', {

@@ -1,0 +1,94 @@
+import { Link } from 'react-router-dom';
+import type { DashboardMonthDTO } from '@/lib/types';
+import { formatMoney, formatMoneyCompact, formatSignedMoney } from '@/lib/format';
+import { EmptyHint, Panel } from '@/components/ui';
+
+/** 0 and evenly spaced round ticks covering max (steps of 1, 2, 2.5 or 5 × 10ⁿ). */
+function niceTicks(max: number, count = 4): number[] {
+  if (!(max > 0)) return [0, 1];
+  const raw = max / count;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw) ?? raw;
+  return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => Number((i * step).toFixed(10)));
+}
+
+/**
+ * Income vs expenses per month this year. Pastel bars with a solid cap: income
+ * in the money hue, expenses in neutral ink (spending isn't a problem by
+ * itself). The current, unfinished month is drawn dashed. Each column opens
+ * that month's transactions; the tooltip leads with the month's net.
+ */
+export function CashFlowChart({ months, currency, accountId = '', year }: {
+  months: DashboardMonthDTO[];
+  currency: string;
+  accountId?: string;
+  year: number;
+}) {
+  const ticks = niceTicks(Math.max(0, ...months.flatMap((m) => [Number(m.income), Number(m.expense)])));
+  const top = ticks[ticks.length - 1] ?? 1;
+  const height = (value: string) => `${Math.max(0, Math.min(100, (Number(value) / top) * 100))}%`;
+  const empty = months.every((m) => Number(m.income) === 0 && Number(m.expense) === 0);
+  // A zero bar draws nothing (no cap): an empty month must not look like a small one.
+  const bar = (value: string, solid: string, partial: string, isPartial: boolean) =>
+    Number(value) > 0
+      ? <span className={`w-full max-w-[18px] rounded-t-[4px] ${isPartial ? partial : solid}`} style={{ height: height(value) }} />
+      : <span className="w-full max-w-[18px]" />;
+
+  return (
+    <Panel
+      title="Cash flow"
+      meta={String(year)}
+      action={
+        <div className="flex items-center gap-3 px-1 text-[12px] text-muted">
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] border-t-2 border-money bg-money/25" />Income</span>
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] border-t-2 border-ink-2/60 bg-ink-2/15" />Expenses</span>
+        </div>
+      }
+      bodyClassName="!px-4 sm:!px-5"
+    >
+      {empty ? <EmptyHint text="Monthly income and spending show here." to="/transactions?add=1" action="Add a transaction" /> : <div className="flex gap-2 pt-2">
+        <div className="relative h-48 w-11 shrink-0 sm:h-56" aria-hidden>
+          {ticks.map((tick) => (
+            <span key={tick} className="absolute right-0 translate-y-1/2 text-[11px] text-muted tnum" style={{ bottom: `${(tick / top) * 100}%` }}>
+              {formatMoneyCompact(tick, currency)}
+            </span>
+          ))}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="relative h-48 sm:h-56">
+            {ticks.map((tick) => (
+              <span key={tick} aria-hidden className={`absolute inset-x-0 border-t ${tick === 0 ? 'border-line-strong' : 'border-dashed border-line'}`} style={{ bottom: `${(tick / top) * 100}%` }} />
+            ))}
+            <div className="absolute inset-0 flex items-end gap-0.5 sm:gap-1.5">
+              {months.map((m, index) => {
+                const partial = index === months.length - 1;
+                return (
+                  <Link
+                    key={m.key}
+                    to={`/transactions?month=${m.key}${accountId ? `&account=${accountId}` : ''}`}
+                    aria-label={`${m.label} ${year}${partial ? ' so far' : ''}: income ${formatMoney(m.income, currency)}, expenses ${formatMoney(m.expense, currency)}, net ${formatSignedMoney(m.net, currency, false)}`}
+                    className="group relative flex h-full min-w-0 flex-1 items-end justify-center gap-[2px] rounded-md hover:bg-soft/70 focus-visible:bg-soft/70 focus-visible:outline-none sm:gap-1"
+                  >
+                    {bar(m.income, 'border-t-[3px] border-money bg-money/20', 'border border-b-0 border-dashed border-money/70 bg-money/[.08]', partial)}
+                    {bar(m.expense, 'border-t-[3px] border-ink-2/60 bg-ink-2/15', 'border border-b-0 border-dashed border-ink-2/50 bg-ink-2/[.06]', partial)}
+                    <span className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-44 -translate-x-1/2 rounded-[10px] bg-tip px-3 py-2.5 text-left text-white shadow-pop sm:group-hover:block sm:group-focus-visible:block">
+                      <span className="block text-[18px] font-semibold tnum">{formatSignedMoney(m.net, currency)}</span>
+                      <span className="block text-[11px] text-white/60">Net · {m.label} {year}{partial ? ' so far' : ''}</span>
+                      <span className="mt-2 flex justify-between text-[12px] tnum"><span className="text-white/70">Income</span>{formatMoney(m.income, currency)}</span>
+                      <span className="flex justify-between text-[12px] tnum"><span className="text-white/70">Expenses</span>{formatMoney(m.expense, currency)}</span>
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+          <div className="mt-2 flex gap-0.5 sm:gap-1.5" aria-hidden>
+            {months.map((m, index) => (
+              <span key={m.key} className={`min-w-0 flex-1 truncate text-center text-[11px] ${index === months.length - 1 ? 'font-medium text-money' : 'text-muted'}`}>{m.label}</span>
+            ))}
+          </div>
+        </div>
+      </div>}
+    </Panel>
+  );
+}

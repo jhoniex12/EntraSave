@@ -2,12 +2,45 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Design tokens: RGB channels so Tailwind can add alpha (`bg-money/10`).
+   One name, two values (light / dark). Muted text holds >= 4.5:1 on card,
+   soft and page in both themes. */
 :root {
   color-scheme: light;
+  --c-page: 248 248 246;
+  --c-card: 255 255 255;
+  --c-soft: 242 242 240;
+  --c-ink: 23 23 26;
+  --c-ink-2: 72 72 77;
+  --c-muted: 102 102 109;
+  --c-line: 0 0 0;
+  --c-money: 4 120 87;
+  --c-on-money: 255 255 255;
+  --c-up: 4 120 87;
+  --c-down: 210 63 69;
+  --c-warn: 180 120 0;
+  --c-tip: 31 37 48;
 }
 
 :root.dark {
   color-scheme: dark;
+  --c-page: 15 15 17;
+  --c-card: 24 24 27;
+  --c-soft: 34 34 38;
+  --c-ink: 243 243 245;
+  --c-ink-2: 196 196 202;
+  --c-muted: 150 150 160;
+  --c-line: 255 255 255;
+  --c-money: 52 196 139;
+  --c-on-money: 6 40 27;
+  --c-up: 52 196 139;
+  --c-down: 255 107 112;
+  --c-warn: 246 177 0;
+  --c-tip: 42 53 72;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
 }
 
 body {

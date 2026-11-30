@@ -1,199 +1,270 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+/*
+ * Dashboard — one question: "Am I saving this month, and is any spending over
+ * budget?" Built on the dashboard-design rules: report-only KPI cards with one
+ * neutral baseline each (the current month is unfinished, so it is never
+ * coloured against a full previous month), the budget view as the problem view
+ * above the fold, ranked lists with share bars instead of a donut, a pastel bar
+ * chart with the unfinished month dashed, and explanations in tooltips only.
+ *
+ * Deviation: EntraSave's emerald brand is the money/accent hue (the project's
+ * design system wins over the skill's default blue).
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '@/lib/endpoints';
 import { ApiError } from '@/lib/api';
-import type { AccountDTO, BudgetStatusDTO, CategoryDTO, DashboardSummaryDTO, TransactionDTO } from '@/lib/types';
-import { formatMoney, formatRateDate } from '@/lib/format';
-import { CategorySummary } from '@/components/category-summary';
-import { BudgetSummary } from '@/components/budget-summary';
-import { SpendingOverview } from '@/components/spending-overview';
-import { IncomeExpenseChart } from '@/components/income-expense-chart';
+import type { AccountSummaryDTO, BudgetStatusDTO, CategoryDTO, DashboardSummaryDTO, TransactionDTO } from '@/lib/types';
+import { formatMoney, formatMoneyShort, formatRateDate, formatSignedMoney } from '@/lib/format';
 import { useAuth } from '@/auth/auth-context';
+import { Segmented, Skeleton } from '@/components/ui';
+import { KpiIcons, KpiTile } from '@/components/dashboard/kpi-tile';
+import { BudgetWatch } from '@/components/dashboard/budget-watch';
+import { CategoryBreakdown } from '@/components/dashboard/category-breakdown';
+import { CashFlowChart } from '@/components/dashboard/cash-flow-chart';
+import { AccountBalances } from '@/components/dashboard/account-balances';
+import { RecentActivity } from '@/components/dashboard/recent-activity';
+
+type Period = 'month' | 'year';
 
 export function DashboardPage() {
   const { user } = useAuth();
   const [summary, setSummary] = useState<DashboardSummaryDTO | null>(null);
-  const [accounts, setAccounts] = useState<AccountDTO[]>([]);
+  const [accounts, setAccounts] = useState<AccountSummaryDTO[]>([]);
   const [categories, setCategories] = useState<CategoryDTO[]>([]);
   const [recent, setRecent] = useState<TransactionDTO[]>([]);
   const [budgets, setBudgets] = useState<BudgetStatusDTO[]>([]);
-  const [period, setPeriod] = useState<'month' | 'year'>('month');
+  const [period, setPeriod] = useState<Period>('month');
   const [accountId, setAccountId] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(true);
+  const seq = useRef(0);
 
-  // Accounts, categories and budgets don't depend on the account filter, so they
-  // load once on mount.
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth();
+  const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+  // Accounts, categories and budgets don't depend on the account filter.
   useEffect(() => {
-    const now = new Date();
-    Promise.all([
-      api.accounts.list(false),
-      api.categories.list(),
-      api.budgets.status({ year: now.getUTCFullYear(), month: now.getUTCMonth() }),
-    ])
+    Promise.all([api.accounts.summary(false), api.categories.list(), api.budgets.status({ year, month })])
       .then(([nextAccounts, nextCategories, nextBudgets]) => {
         setAccounts(nextAccounts);
         setCategories(nextCategories);
         setBudgets(nextBudgets);
       })
-      .catch(() => undefined);
-  }, []);
+      .catch((err) => setError(err instanceof ApiError ? err.message : 'Couldn’t load accounts and budgets.'));
+  }, [year, month]);
 
-  // Summary + recent activity are scoped to the selected account, so they reload
-  // whenever the filter changes.
+  // Summary + recent activity follow the account filter. Old numbers stay on
+  // screen (dimmed) while new ones load; a late response for an earlier filter
+  // never overwrites a newer one.
   useEffect(() => {
-    setError(null);
+    const n = ++seq.current;
+    setRefreshing(true);
     Promise.all([
       api.dashboard.summary(accountId ? { accountId } : {}),
       api.transactions.list({ pageSize: 6, accountId: accountId || undefined }),
     ])
       .then(([nextSummary, nextRecent]) => {
+        if (n !== seq.current) return;
         setSummary(nextSummary);
         setRecent(nextRecent.items);
+        setError(null);
       })
-      .catch((err) => setError(err instanceof ApiError ? err.message : 'Failed to load dashboard.'))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (n !== seq.current) return;
+        setError(err instanceof ApiError ? err.message : 'Couldn’t refresh the dashboard.');
+      })
+      .finally(() => {
+        if (n === seq.current) setRefreshing(false);
+      });
   }, [accountId]);
 
-  const accountName = useMemo(() => new Map(accounts.map((account) => [account.id, account.name])), [accounts]);
-  const categoryName = useMemo(() => new Map(categories.map((category) => [category.id, category.name])), [categories]);
+  const accountName = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts]);
+  const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
   const firstName = user?.displayName?.trim().split(/\s+/)[0] || user?.email?.split('@')[0] || 'there';
+  const baseCurrency = user?.baseCurrency ?? summary?.currency ?? 'AUD';
 
-  if (loading && !summary) return <p className="text-sm text-neutral-500">Loading…</p>;
-  if (error && !summary) return <p className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>;
-  if (!summary) return null;
+  const header = (
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+      <div className="min-w-0">
+        <h1 className="truncate text-[22px] font-semibold tracking-[-0.02em] text-ink sm:text-[26px]">Hi, {firstName}</h1>
+        <p className="mt-0.5 text-[13px] text-muted">
+          {period === 'month'
+            ? now.toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+            : `Jan – ${now.toLocaleDateString('en-AU', { month: 'short', timeZone: 'UTC' })} ${year}`}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {accounts.length > 1 && (
+          <label className="relative min-w-0 basis-full sm:basis-auto">
+            <span className="sr-only">Account</span>
+            <select
+              value={accountId}
+              onChange={(event) => setAccountId(event.target.value)}
+              className="h-9 w-full min-w-0 appearance-none rounded-[10px] border border-line bg-card pl-3 pr-8 text-[13px] font-medium text-ink shadow-card outline-none focus-visible:ring-2 focus-visible:ring-money/40 sm:w-52"
+            >
+              <option value="">All accounts</option>
+              {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+            <svg aria-hidden viewBox="0 0 24 24" className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth={1.5}><path d="m7 10 5 5 5-5" /></svg>
+          </label>
+        )}
+        <div className="min-w-0 flex-1 sm:w-40 sm:flex-none"><Segmented label="Summary period" value={period} onChange={setPeriod} options={[{ value: 'month', label: 'Month' }, { value: 'year', label: 'Year' }]} /></div>
+        {summary?.ratesAsOf && (
+          <span
+            tabIndex={0}
+            data-tip={`Totals in ${summary.currency}. Other currencies converted at European Central Bank reference rates from ${formatRateDate(summary.ratesAsOf)}; converted figures are estimates.`}
+            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-card px-3 text-[13px] text-ink-2 shadow-card outline-none focus-visible:ring-2 focus-visible:ring-money/40"
+          >
+            {summary.currency} <span className="text-muted">· est.</span>
+          </span>
+        )}
+        <Link to="/transactions?add=1" className="hidden h-9 items-center gap-1.5 rounded-[10px] bg-money px-3.5 text-[13px] font-medium text-on-money shadow-card hover:bg-money/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-money/40 focus-visible:ring-offset-2 sm:inline-flex">
+          <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+          Add transaction
+        </Link>
+      </div>
+    </div>
+  );
+
+  if (!summary) {
+    return (
+      <div className="min-w-0 space-y-5 pb-10">
+        {header}
+        {error
+          ? <p role="alert" className="rounded-xl border border-down/20 bg-down/[.06] px-4 py-3 text-[13px] text-ink">{error}</p>
+          : <DashboardSkeleton />}
+      </div>
+    );
+  }
 
   const currency = summary.currency;
-  // Budgets are always set in the base currency, even when one account is selected.
-  const baseCurrency = user?.baseCurrency ?? currency;
-  const currentYear = new Date().getUTCFullYear();
-  const overviewLabel = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  const net = period === 'month' ? summary.netThisMonth : summary.yearToDate.net;
-
-  // Month-over-month deltas for the stat cards. `monthly` runs Jan→present, so the
-  // last two entries are this month and last month; there is no delta in January.
-  const curMonth = summary.monthly[summary.monthly.length - 1];
-  const prevMonth = summary.monthly.length > 1 ? summary.monthly[summary.monthly.length - 2] : undefined;
-  const pctChange = (current?: string, previous?: string): number | null => {
-    if (current === undefined || previous === undefined) return null;
-    const prev = Number(previous);
-    if (prev === 0) return null;
-    return ((Number(current) - prev) / Math.abs(prev)) * 100;
-  };
-  // Net kept as a share of income; negative (spent more than earned) shows as 0%.
-  const savingsRateOf = (income: string, netAmount: string): number => {
-    const inc = Number(income);
-    return inc > 0 ? Math.max(0, Math.round((Number(netAmount) / inc) * 100)) : 0;
-  };
-  const savingsRate = period === 'month'
-    ? savingsRateOf(summary.incomeThisMonth, summary.netThisMonth)
-    : savingsRateOf(summary.yearToDate.income, summary.yearToDate.net);
+  const months = summary.monthly;
+  const current = months.at(-1);
+  const prior = months.length > 1 ? months.at(-2) : undefined;
+  // A month with no activity is not a baseline: compare with nothing rather than "₱0 in Oct".
+  const previous = prior && (Number(prior.income) !== 0 || Number(prior.expense) !== 0) ? prior : undefined;
+  const isMonth = period === 'month';
+  const income = isMonth ? summary.incomeThisMonth : summary.yearToDate.income;
+  const expense = isMonth ? summary.expenseThisMonth : summary.yearToDate.expense;
+  const net = isMonth ? summary.netThisMonth : summary.yearToDate.net;
+  const rate = savingsRate(income, net);
+  const monthsSoFar = Math.max(1, months.length);
+  const avg = (total: string) => formatMoneyShort(String(Number(total) / monthsSoFar), currency);
+  const scope = accountId ? accountName.get(accountId) ?? 'this account' : 'all accounts';
+  const scopeTip = accountId ? '' : ' Transfers between your accounts are excluded.';
 
   return (
-    <div className="min-w-0 space-y-6 pb-10 sm:space-y-10">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-3xl">Hi {firstName}! <span aria-hidden="true">👋</span></h1>
-          <p className="mt-1 text-sm text-neutral-500">Here's your financial overview for {overviewLabel}.</p>
-        </div>
-        <Link to="/transactions?add=1" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-md sm:px-5 sm:py-3"><span className="text-lg leading-none">+</span>Add transaction</Link>
-      </div>
+    <div className="min-w-0 space-y-5 pb-10 sm:space-y-6">
+      {header}
 
-      <section className="rounded-2xl border border-neutral-200/80 bg-white p-2.5 shadow-sm sm:p-3">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-4">
-          {accounts.length > 0 && (
-            <label className="flex min-w-0 items-center gap-2">
-              <span className="shrink-0 text-xs font-medium text-neutral-500">Account</span>
-              <select value={accountId} onChange={(event) => setAccountId(event.target.value)} className="w-full min-w-0 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 sm:w-56"><option value="">All accounts</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select>
-            </label>
-          )}
-          <div className="grid w-full grid-cols-2 rounded-xl bg-neutral-100 p-1 sm:ml-auto sm:flex sm:w-auto" role="group" aria-label="Dashboard summary period">
-            <button type="button" onClick={() => setPeriod('month')} aria-pressed={period === 'month'} className={`min-h-10 rounded-lg px-5 text-sm font-semibold transition ${period === 'month' ? 'bg-white text-emerald-700 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}>Month</button>
-            <button type="button" onClick={() => setPeriod('year')} aria-pressed={period === 'year'} className={`min-h-10 rounded-lg px-5 text-sm font-semibold transition ${period === 'year' ? 'bg-white text-emerald-700 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}>Year</button>
+      {error && <p role="alert" className="rounded-xl border border-down/20 bg-down/[.06] px-4 py-3 text-[13px] text-ink">{error} These are the last numbers loaded.</p>}
+
+      <div className={`space-y-5 transition-opacity sm:space-y-6 ${refreshing ? 'pointer-events-none opacity-40' : ''}`} aria-busy={refreshing}>
+        <section aria-label="Key figures" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+          <KpiTile
+            className="col-span-2 sm:col-span-1"
+            label="Balance"
+            icon={KpiIcons.balance}
+            value={formatMoneyShort(summary.totalBalance, currency)}
+            exact={formatMoney(summary.totalBalance, currency)}
+            tip={`Current balance of ${scope}${summary.ratesAsOf ? ', converted at estimated rates' : ''}.`}
+            footer={accountId ? (accountName.get(accountId) ?? 'This account') : `${summary.accountCount} account${summary.accountCount === 1 ? '' : 's'}`}
+          />
+          <KpiTile
+            label="Income"
+            icon={KpiIcons.income}
+            value={formatMoneyShort(income, currency)}
+            exact={formatMoney(income, currency)}
+            tip={`Money in, ${isMonth ? 'this month so far' : `${year} to date`}.${scopeTip}`}
+            footer={isMonth ? (previous ? `${formatMoneyShort(previous.income, currency)} in ${previous.label}` : undefined) : `${avg(income)} / mo avg`}
+          />
+          <KpiTile
+            label="Expenses"
+            icon={KpiIcons.expense}
+            value={formatMoneyShort(expense, currency)}
+            exact={formatMoney(expense, currency)}
+            tip={`Money out, ${isMonth ? 'this month so far' : `${year} to date`}.${scopeTip}`}
+            footer={isMonth ? (previous ? `${formatMoneyShort(previous.expense, currency)} in ${previous.label}` : undefined) : `${avg(expense)} / mo avg`}
+          />
+          <KpiTile
+            label="Net"
+            icon={KpiIcons.net}
+            tone={Number(net) < 0 ? 'down' : 'neutral'}
+            value={formatSignedMoney(net, currency)}
+            exact={formatSignedMoney(net, currency, false)}
+            tip="Income minus expenses."
+            footer={isMonth ? (previous ? `${formatSignedMoney(previous.net, currency)} in ${previous.label}` : undefined) : `${formatSignedMoney(String(Number(net) / monthsSoFar), currency)} / mo avg`}
+          />
+          <KpiTile
+            label="Savings rate"
+            icon={KpiIcons.rate}
+            tone={Number(net) < 0 ? 'down' : 'neutral'}
+            value={rate === null ? '—' : `${rate}%`}
+            tip="Net as a share of income."
+            footer={isMonth
+              ? (previous ? `${savingsRate(previous.income, previous.net) ?? '—'}${savingsRate(previous.income, previous.net) === null ? '' : '%'} in ${previous.label}` : undefined)
+              : `${months[0]?.label ?? 'Jan'} – ${current?.label ?? ''}`}
+          />
+        </section>
+
+        <div className="grid min-w-0 gap-5 sm:gap-6 lg:grid-cols-12">
+          <div className="min-w-0 lg:col-span-7">
+          <BudgetWatch
+            budgets={budgets}
+            names={categoryName}
+            currency={baseCurrency}
+            monthKey={monthKey}
+            monthLabel={now.toLocaleDateString('en-AU', { month: 'short', timeZone: 'UTC' })}
+          />
+          </div>
+          <div className="min-w-0 lg:col-span-5">
+          <CategoryBreakdown
+            key={period}
+            items={isMonth ? summary.categoryBreakdown : summary.yearToDateCategoryBreakdown}
+            names={categoryName}
+            currency={currency}
+            periodLabel={isMonth ? now.toLocaleDateString('en-AU', { month: 'short', timeZone: 'UTC' }) : String(year)}
+            linkFor={(id) => `/transactions?month=${monthKey}${isMonth ? '' : '&period=year'}${id ? `&category=${id}` : ''}${accountId ? `&account=${accountId}` : ''}`}
+          />
+          </div>
+          <div className="min-w-0 lg:col-span-12">
+            <CashFlowChart months={months} currency={currency} accountId={accountId} year={year} />
+          </div>
+          <div className="min-w-0 lg:col-span-7">
+            <RecentActivity items={recent} categoryName={categoryName} accountName={accountName} />
+          </div>
+          <div className="min-w-0 lg:col-span-5">
+            <AccountBalances accounts={accounts} baseCurrency={baseCurrency} />
           </div>
         </div>
-        {accountId && <p className="mt-2 px-0.5 text-xs text-neutral-500">Showing balances and totals for {accountName.get(accountId) ?? 'this account'} only{currency !== baseCurrency ? `, in ${currency}` : ''}.</p>}
-        {summary.ratesAsOf && <p className="mt-2 px-0.5 text-xs text-neutral-500">Totals in {currency}. Other currencies are converted at estimated exchange rates from {formatRateDate(summary.ratesAsOf)}.</p>}
-      </section>
-
-      <section className="rounded-3xl border border-neutral-200/80 bg-white p-2 shadow-sm sm:p-3">
-        <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5">
-          <StatTile label="Total balance" value={formatMoney(summary.totalBalance, currency)} icon={<WalletIcon />}
-            footer={<span className="text-neutral-400">{accountId ? accountName.get(accountId) ?? 'This account' : 'All accounts'}</span>} />
-          <StatTile label={period === 'month' ? 'Income this month' : `Income in ${currentYear}`} value={formatMoney(period === 'month' ? summary.incomeThisMonth : summary.yearToDate.income, currency)} tone="emerald" icon={<TrendUpIcon />}
-            footer={period === 'month' ? <Delta changePct={pctChange(curMonth?.income, prevMonth?.income)} goodWhenUp sinceLabel={prevMonth?.label} /> : <span className="text-neutral-400">This year</span>} />
-          <StatTile label={period === 'month' ? 'Expenses this month' : `Expenses in ${currentYear}`} value={`-${formatMoney(period === 'month' ? summary.expenseThisMonth : summary.yearToDate.expense, currency)}`} tone="rose" icon={<TrendDownIcon />}
-            footer={period === 'month' ? <Delta changePct={pctChange(curMonth?.expense, prevMonth?.expense)} goodWhenUp={false} sinceLabel={prevMonth?.label} /> : <span className="text-neutral-400">This year</span>} />
-          <StatTile label={period === 'month' ? 'Net this month' : `Net in ${currentYear}`} value={`${Number(net) >= 0 ? '+' : ''}${formatMoney(net, currency)}`} tone={Number(net) >= 0 ? 'emerald' : 'rose'} icon={<ActivityIcon />}
-            footer={period === 'month' ? <Delta changePct={pctChange(curMonth?.net, prevMonth?.net)} goodWhenUp sinceLabel={prevMonth?.label} /> : <span className="text-neutral-400">This year</span>} />
-          <StatTile label="Savings rate" value={`${savingsRate}%`} icon={<PercentIcon />}
-            footer={period === 'month' && prevMonth ? <span className="text-neutral-400">vs {prevMonth.label}: {savingsRateOf(prevMonth.income, prevMonth.net)}%</span> : <span className="text-neutral-400">{period === 'month' ? 'This month' : 'This year'}</span>} />
-        </div>
-      </section>
-
-      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-2">
-        <SpendingOverview items={period === 'month' ? summary.categoryBreakdown : summary.yearToDateCategoryBreakdown} names={categoryName} currency={currency} periodLabel={period} />
-        <IncomeExpenseChart months={summary.monthly} currency={currency} accountId={accountId} yearLabel={currentYear} />
-      </div>
-
-      {period === 'month' ? (
-        <div className="grid min-w-0 items-start gap-6 lg:grid-cols-2">
-          <CategorySummary items={summary.categoryBreakdown} names={categoryName} budgets={budgets} currency={currency} periodLabel={period} showBudget={false} />
-          <BudgetSummary budgets={budgets} names={categoryName} currency={baseCurrency} />
-        </div>
-      ) : (
-        <CategorySummary items={summary.yearToDateCategoryBreakdown} names={categoryName} budgets={budgets} currency={currency} periodLabel={period} showBudget={false} />
-      )}
-
-      <div className="grid min-w-0 gap-6 lg:grid-cols-3">
-        <section className="min-w-0 overflow-hidden rounded-3xl border border-neutral-200/80 bg-white p-5 shadow-sm transition hover:shadow-md sm:p-6 lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-semibold tracking-tight">Recent activity</h2><p className="mt-1 text-xs text-neutral-400">Your latest money movements</p></div><Link to="/transactions" className="rounded-lg px-3 py-2 text-sm font-medium text-emerald-600 hover:bg-emerald-50">View all →</Link></div>
-          {recent.length === 0 ? <EmptyState title="No transactions yet" to="/transactions" label="Add your first transaction" /> : <ul className="divide-y divide-neutral-100">{recent.map((transaction) => {
-            const isExpense = transaction.type === 'EXPENSE';
-            return <li key={transaction.id} className="group flex items-center justify-between gap-3 rounded-xl px-2 py-3 hover:bg-neutral-50"><div className="flex min-w-0 items-center gap-3"><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${isExpense ? 'bg-rose-50 text-rose-500' : 'bg-emerald-50 text-emerald-600'}`}>{isExpense ? '↑' : '↓'}</span><div className="min-w-0"><p className="truncate text-sm font-medium text-neutral-800">{transaction.description ?? transaction.type}</p><p className="truncate text-xs text-neutral-400">{transaction.categoryId && categoryName.get(transaction.categoryId) ? `${categoryName.get(transaction.categoryId)} · ` : ''}{accountName.get(transaction.accountId) ?? 'Account'} · {new Date(transaction.occurredAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}</p></div></div><span className={`shrink-0 text-sm font-semibold tabular-nums ${isExpense ? 'text-rose-500' : 'text-emerald-600'}`}>{isExpense ? '-' : '+'}{formatMoney(transaction.amount, transaction.currency)}</span></li>;
-          })}</ul>}
-        </section>
-        <section className="min-w-0 overflow-hidden rounded-3xl border border-neutral-200/80 bg-white p-5 shadow-sm transition hover:shadow-md sm:p-6">
-          <div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-semibold tracking-tight">Accounts</h2><p className="mt-1 text-xs text-neutral-400">Starting balances</p></div><Link to="/accounts" className="rounded-lg px-3 py-2 text-sm font-medium text-emerald-600 hover:bg-emerald-50">Manage →</Link></div>
-          {accounts.length === 0 ? <EmptyState title="No accounts yet" to="/accounts" label="Create an account" /> : <ul className="space-y-3">{accounts.slice(0, 5).map((account) => <li key={account.id} className="flex items-center justify-between gap-3 rounded-xl p-3 hover:bg-neutral-50"><div className="min-w-0"><p className="truncate text-sm font-medium text-neutral-800">{account.name}</p><p className="text-xs text-neutral-400">{account.type}</p></div><span className="text-sm font-semibold tabular-nums">{formatMoney(account.balance, account.currency)}</span></li>)}</ul>}
-        </section>
       </div>
     </div>
   );
 }
 
-function EmptyState({ title, to, label }: { title: string; to: string; label: string }) { return <div className="py-8 text-center"><p className="text-sm text-neutral-500">{title}</p><Link to={to} className="mt-2 inline-block text-sm font-medium text-emerald-600 hover:underline">{label}</Link></div>; }
+/** Net as a whole-number share of income; null without income (never a fake 0%). */
+function savingsRate(income: string, net: string): number | null {
+  const inc = Number(income);
+  if (!(inc > 0)) return null;
+  return Math.max(0, Math.round((Number(net) / inc) * 100));
+}
 
-/** A tile within the single balance card, matching the transactions page: a round
- *  icon chip beside a stacked label, value, and a small footer/delta line. */
-function StatTile({ label, value, tone = 'neutral', icon, footer }: { label: string; value: string; tone?: 'neutral' | 'emerald' | 'rose'; icon: ReactNode; footer: ReactNode }) {
-  const chip = tone === 'emerald' ? 'bg-emerald-50 text-emerald-600' : tone === 'rose' ? 'bg-rose-50 text-rose-500' : 'bg-teal-50 text-teal-600';
-  const valueColor = tone === 'emerald' ? 'text-emerald-600' : tone === 'rose' ? 'text-rose-500' : 'text-neutral-900';
+function DashboardSkeleton() {
   return (
-    <div className="flex items-center gap-3 rounded-2xl px-3 py-3">
-      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${chip}`}>{icon}</span>
-      <div className="min-w-0">
-        <p className="truncate text-xs font-medium text-neutral-500">{label}</p>
-        <p className={`truncate text-base font-semibold tabular-nums ${valueColor}`} title={value}>{value}</p>
-        <p className="truncate text-[11px]">{footer}</p>
+    <div className="space-y-5 sm:space-y-6" aria-busy="true" aria-label="Loading dashboard">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div key={i} className={`rounded-2xl border border-line bg-card px-5 py-4 shadow-card ${i === 0 ? 'col-span-2 sm:col-span-1' : ''}`}>
+            <Skeleton className="h-4 w-20" /><Skeleton className="mt-3 h-7 w-28" /><Skeleton className="mt-2 h-3 w-24" />
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-5 sm:gap-6 lg:grid-cols-12">
+        <div className="h-80 rounded-2xl border border-line bg-card shadow-card lg:col-span-7" />
+        <div className="h-80 rounded-2xl border border-line bg-card shadow-card lg:col-span-5" />
       </div>
     </div>
   );
 }
-
-/** A month-over-month change chip. Color follows whether the movement is good for
- *  the metric (income up = good; expense up = bad), not the direction alone. */
-function Delta({ changePct, goodWhenUp, sinceLabel }: { changePct: number | null; goodWhenUp: boolean; sinceLabel?: string }) {
-  if (changePct === null || sinceLabel === undefined) return <span className="text-neutral-400">This month</span>;
-  const up = changePct >= 0;
-  const flat = Math.abs(changePct) < 0.05;
-  const cls = flat ? 'text-neutral-400' : up === goodWhenUp ? 'text-emerald-600' : 'text-rose-500';
-  return <span><span className={`font-semibold ${cls}`}>{up ? '↑' : '↓'}{Math.abs(changePct).toFixed(1)}%</span> <span className="text-neutral-400">vs {sinceLabel}</span></span>;
-}
-
-const ICON_PROPS = { viewBox: '0 0 24 24', className: 'h-4 w-4', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
-function WalletIcon() { return <svg {...ICON_PROPS}><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6H16" /><path d="M4 7.5V16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2H6.2A2.2 2.2 0 0 1 4 7.8" /><circle cx="16.5" cy="13" r="1.1" fill="currentColor" stroke="none" /></svg>; }
-function TrendUpIcon() { return <svg {...ICON_PROPS}><path d="M4 15l5-5 3 3 5-6" /><path d="M14 7h4v4" /></svg>; }
-function TrendDownIcon() { return <svg {...ICON_PROPS}><path d="M4 9l5 5 3-3 5 6" /><path d="M14 17h4v-4" /></svg>; }
-function ActivityIcon() { return <svg {...ICON_PROPS}><path d="M3 12h4l2.5-7 4 14 2.5-7H21" /></svg>; }
-function PercentIcon() { return <svg {...ICON_PROPS}><path d="M18 6 6 18" /><circle cx="7.5" cy="7.5" r="2.2" /><circle cx="16.5" cy="16.5" r="2.2" /></svg>; }

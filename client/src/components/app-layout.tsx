@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
+import { TooltipHost } from '@/components/tooltip-host';
 
 const NAV = [
   { to: '/dashboard', label: 'Dashboard' },
@@ -36,6 +37,12 @@ export function AppLayout() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+  // Dashboards grow with the screen (more room, never a narrow column floating
+  // in white space); forms and content pages stay at a readable width.
+  const width = pathname === '/dashboard'
+    ? 'max-w-5xl xl:max-w-7xl min-[1800px]:max-w-[1640px]'
+    : 'max-w-5xl';
 
   if (!user) return <Navigate to="/sign-in" replace />;
 
@@ -49,7 +56,7 @@ export function AppLayout() {
   return (
     <div className="min-h-screen bg-neutral-50">
       <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3">
+        <div className={`mx-auto flex items-center justify-between px-6 py-3 ${width}`}>
           <div className="flex items-center gap-8">
           <NavLink to="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight text-neutral-900" aria-label="EntraSave home">
             <img src="/brand/logo-mark.svg" alt="" width={32} height={32} className="h-8 w-8 dark:hidden" />
@@ -113,9 +120,10 @@ export function AppLayout() {
         </div>
       </header>
 
-      <main className="mobile-main mx-auto w-full min-w-0 max-w-5xl px-6 py-8">
+      <main className={`mobile-main mx-auto w-full min-w-0 px-4 py-6 sm:px-6 sm:py-8 ${width}`}>
         <Outlet />
       </main>
+      <TooltipHost />
 
       <nav className="mobile-nav fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 backdrop-blur sm:hidden" aria-label="Mobile navigation">
         <div className="mx-auto flex max-w-md items-stretch justify-between px-2">
