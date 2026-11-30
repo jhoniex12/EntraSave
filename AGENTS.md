@@ -88,6 +88,8 @@ decisions to `authService`.
 - Monthly category budgets and near/over-budget alerts.
 - Base-currency preference (display currency for all-account totals and
   budgets) and light/dark/system theme.
+- Personal password vault: client-side encryption unlocked by a 6-digit PIN,
+  server-enforced wrong-PIN lockout, PIN change, auto-lock, and vault reset.
 - Dashboard month/year summaries, category summary, current-year trend,
   recent activity, and account balances.
 - Responsive desktop and mobile navigation and dialogs.

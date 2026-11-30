@@ -84,6 +84,32 @@ export interface UserProfileDTO {
   facebookLinked: boolean;
 }
 
+/** Password vault: KDF parameters, lock state, and ciphertext only. */
+export interface VaultKeyDTO {
+  /** PIN for current vaults; PASSWORD for legacy vaults awaiting conversion. */
+  scheme: 'PIN' | 'PASSWORD';
+  kdf: 'PBKDF2-SHA256';
+  kdfSalt: string;
+  kdfIterations: number;
+  /** Legacy PASSWORD vaults only. */
+  verifierIv: string | null;
+  verifier: string | null;
+  lockedUntil: string | null;
+  keyVersion: number;
+}
+
+export interface VaultStateDTO {
+  key: VaultKeyDTO | null;
+}
+
+export interface VaultItemDTO {
+  id: string;
+  iv: string;
+  ciphertext: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TransactionDTO {
   id: string;
   accountId: string;
