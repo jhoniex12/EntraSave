@@ -3,7 +3,7 @@ import { api } from '@/lib/endpoints';
 import { ApiError } from '@/lib/api';
 import type { AccountSummaryDTO } from '@/lib/types';
 import { ACCOUNT_TYPES } from '@/lib/types';
-import { accountTypeLabel, formatMoney, SUPPORTED_CURRENCIES } from '@/lib/format';
+import { accountTypeLabel, formatMoney, formatRate, formatRateDate, SUPPORTED_CURRENCIES } from '@/lib/format';
 import { Modal } from '@/components/modal';
 import { useAuth } from '@/auth/auth-context';
 
@@ -114,6 +114,7 @@ export function AccountsPage() {
         <div className="rounded-3xl border border-dashed border-neutral-300 bg-white px-6 py-12 text-center"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-xl text-emerald-600">$</div><p className="mt-4 font-medium text-neutral-800">No accounts yet</p><p className="mt-1 text-sm text-neutral-500">Use the “Add account” button above to create your first one.</p></div>
       ) : (
         <>
+        <ExchangeRates accounts={accounts} baseCurrency={user?.baseCurrency ?? 'AUD'} />
         {accounts.length > 1 && <p className="mb-3 text-xs text-neutral-400">Drag the ⋮⋮ handle to reorder your accounts.</p>}
         <ul className="space-y-3">
           {accounts.map((a) => (
@@ -273,6 +274,12 @@ function AccountCard({ account: a, baseCurrency, onEdit, gripProps, dragging }: 
           <div className="rounded-2xl bg-neutral-50 p-4">
             <div className="flex items-start justify-between gap-3"><AccountMetric label="Starting balance" value={formatMoney(a.balance, a.currency)} /><span className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs font-medium text-neutral-500">{a.currency}</span></div>
             <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-neutral-200/70 pt-4"><AccountMetric label="Current balance" value={formatMoney(a.currentBalance, a.currency)} /><AccountMetric label="Net this month" value={formatMoney(a.netThisMonth, a.currency)} tone={Number(a.netThisMonth) >= 0 ? 'positive' : 'negative'} /><AccountMetric label="Income this month" value={formatMoney(a.incomeThisMonth, a.currency)} tone="positive" /><AccountMetric label="Expenses this month" value={formatMoney(a.expenseThisMonth, a.currency)} tone="negative" /></div>
+            {a.baseCurrencyBalance !== null && a.exchangeRate !== null && (
+              <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-neutral-200/70 pt-4">
+                <AccountMetric label={`Estimated in ${baseCurrency}`} value={`≈ ${formatMoney(a.baseCurrencyBalance, baseCurrency)}`} />
+                <AccountMetric label="Exchange rate" value={`1 ${a.currency} = ${formatRate(a.exchangeRate, baseCurrency)}`} />
+              </div>
+            )}
           </div>
           <div className="mt-3 flex items-center justify-between gap-3">
             <span className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${a.isArchived ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{a.isArchived ? 'Archived' : 'Active'}</span>
@@ -280,6 +287,38 @@ function AccountCard({ account: a, baseCurrency, onEdit, gripProps, dragging }: 
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Today's rate for each foreign currency the user holds, e.g. "1 AUD = ₱37.12".
+ * Hidden when every account uses the base currency or rates are unavailable.
+ */
+function ExchangeRates({ accounts, baseCurrency }: { accounts: AccountSummaryDTO[]; baseCurrency: string }) {
+  const rates = new Map<string, string>();
+  let asOf: string | null = null;
+  for (const a of accounts) {
+    if (a.exchangeRate === null || rates.has(a.currency)) continue;
+    rates.set(a.currency, a.exchangeRate);
+    asOf ??= a.ratesAsOf;
+  }
+  if (rates.size === 0) return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-card px-4 py-3 shadow-card">
+      <span className="text-[13px] text-ink-2">Exchange rates</span>
+      <ul className="flex min-w-0 flex-wrap gap-2">
+        {[...rates].map(([currency, rate]) => (
+          <li key={currency} className="rounded-lg bg-soft px-2.5 py-1 text-[13px] text-ink tnum">1 {currency} = {formatRate(rate, baseCurrency)}</li>
+        ))}
+      </ul>
+      <span
+        tabIndex={0}
+        className="text-[12px] text-muted outline-none focus-visible:ring-2 focus-visible:ring-money/40 sm:ml-auto"
+        data-tip={`European Central Bank reference rates via Frankfurter. ${baseCurrency} amounts for other currencies are estimates; your recorded amounts never change.`}
+      >
+        {asOf ? `ECB · ${formatRateDate(asOf)}` : 'ECB'}
+      </span>
     </div>
   );
 }

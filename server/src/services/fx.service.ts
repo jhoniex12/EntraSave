@@ -43,6 +43,8 @@ export interface MoneyConverter {
   units(amount: string, currency: string): bigint;
   /** Convert and add per-currency totals, in target units. */
   sumUnits(rows: Iterable<CurrencyAmount>): bigint;
+  /** Units of target per 1 unit of `currency`, as a Decimal string (6 dp). */
+  rate(currency: string): string;
 }
 
 export class FxService {
@@ -141,19 +143,27 @@ function identityConverter(target: string): MoneyConverter {
     if (currency !== target) throw new Error(`Unexpected currency ${currency} for ${target} converter`);
     return toUnits(amount);
   };
-  return { target, ratesAsOf: null, units, sumUnits: (rows) => sum(rows, units) };
+  const rate = (currency: string): string => {
+    if (currency !== target) throw new Error(`Unexpected currency ${currency} for ${target} converter`);
+    return '1';
+  };
+  return { target, ratesAsOf: null, units, sumUnits: (rows) => sum(rows, units), rate };
 }
 
 function tableConverter(target: string, table: RateTable): MoneyConverter {
   let converted = false;
-  const units = (amount: string, currency: string): bigint => {
-    const value = toUnits(amount);
-    if (currency === target) return value;
+  const ratesFor = (currency: string): { fromRate: bigint; toRate: bigint } => {
     const fromRate = table.rates.get(currency);
     const toRate = table.rates.get(target);
     if (!fromRate || !toRate) {
       throw new ValidationError({ currency: [`Unsupported currency ${currency}`] });
     }
+    return { fromRate, toRate };
+  };
+  const units = (amount: string, currency: string): bigint => {
+    const value = toUnits(amount);
+    if (currency === target) return value;
+    const { fromRate, toRate } = ratesFor(currency);
     converted = true;
     // amount / rate[from] = value in quote base; × rate[to] = value in target.
     return divRound(value * toRate, fromRate);
@@ -165,6 +175,12 @@ function tableConverter(target: string, table: RateTable): MoneyConverter {
     },
     units,
     sumUnits: (rows) => sum(rows, units),
+    rate(currency) {
+      if (currency === target) return '1';
+      const { fromRate, toRate } = ratesFor(currency);
+      converted = true;
+      return formatScaled(divRound(toRate * 1_000_000n, fromRate), 6);
+    },
   };
 }
 

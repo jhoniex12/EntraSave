@@ -72,17 +72,20 @@ export class AccountService {
       ctx.baseCurrency,
       records.map((record) => record.account.currency),
     );
-    return records.map((record) => ({
-      ...toAccountDTO(record.account),
-      currentBalance: record.currentBalance,
-      incomeThisMonth: record.incomeThisMonth,
-      expenseThisMonth: record.expenseThisMonth,
-      netThisMonth: record.netThisMonth,
-      baseCurrencyBalance:
-        converter && record.account.currency !== ctx.baseCurrency
-          ? fromUnits(converter.units(record.currentBalance, record.account.currency))
-          : null,
-    }));
+    return records.map((record) => {
+      const currency = record.account.currency;
+      const estimate = converter !== null && currency !== ctx.baseCurrency;
+      return {
+        ...toAccountDTO(record.account),
+        currentBalance: record.currentBalance,
+        incomeThisMonth: record.incomeThisMonth,
+        expenseThisMonth: record.expenseThisMonth,
+        netThisMonth: record.netThisMonth,
+        baseCurrencyBalance: estimate ? fromUnits(converter.units(record.currentBalance, currency)) : null,
+        exchangeRate: estimate ? converter.rate(currency) : null,
+        ratesAsOf: estimate ? converter.ratesAsOf : null,
+      };
+    });
   }
 
   /** Opening balances across the user's accounts, one total per currency. */

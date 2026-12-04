@@ -1,14 +1,15 @@
 import { Link } from 'react-router-dom';
 import type { AccountSummaryDTO } from '@/lib/types';
-import { accountTypeLabel, formatMoney, formatMoneyShort, formatShare } from '@/lib/format';
+import { accountTypeLabel, formatMoney, formatMoneyShort, formatRate, formatRateDate, formatShare } from '@/lib/format';
 import { EmptyHint, Panel, PanelLink, ShareBar } from '@/components/ui';
 
 const MAX_ROWS = 6;
 
 /**
  * Current balances ranked by size, in the base currency so they compare (and
- * add up to the Balance tile). A foreign account shows "≈" in base with its own
- * amount on the second line; without rates it keeps its own currency and no bar.
+ * add up to the Balance tile). A foreign account shows "≈" in base, with its own
+ * amount and the rate used on the second line ("A$1,200 · 1 AUD = ₱37.12");
+ * without rates it keeps its own currency and no bar.
  */
 export function AccountBalances({ accounts, baseCurrency }: { accounts: AccountSummaryDTO[]; baseCurrency: string }) {
   const rows = accounts
@@ -31,13 +32,13 @@ export function AccountBalances({ accounts, baseCurrency }: { accounts: AccountS
               <li key={account.id}>
                 <Link
                   to={`/transactions?account=${account.id}`}
-                  data-tip={foreign && base !== null ? `${formatMoney(account.currentBalance, account.currency)} at the latest estimated rate` : formatMoney(account.currentBalance, account.currency)}
+                  data-tip={foreignTip(account, baseCurrency)}
                   className="group relative flex h-14 items-center gap-3 rounded-[10px] px-3 pb-1.5 hover:bg-soft/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-money/40"
                 >
                   {base !== null && base > 0 && <ShareBar pct={(100 * base) / max} tone="money" />}
                   <span className="relative min-w-0 flex-1">
                     <span className="block truncate text-[14px] text-ink">{account.name}</span>
-                    <span className="block truncate text-[12px] text-muted tnum">{foreign ? formatMoneyShort(account.currentBalance, account.currency) : accountTypeLabel(account.type)}</span>
+                    <span className="block truncate text-[12px] text-muted tnum">{foreign ? [formatMoneyShort(account.currentBalance, account.currency), account.exchangeRate && `1 ${account.currency} = ${formatRate(account.exchangeRate, baseCurrency)}`].filter(Boolean).join(' · ') : accountTypeLabel(account.type)}</span>
                   </span>
                   <span className={`relative text-[14px] tnum ${base !== null && base < 0 ? 'text-down' : 'text-ink'}`}>
                     {base === null ? formatMoneyShort(account.currentBalance, account.currency) : `${foreign ? '≈ ' : ''}${formatMoneyShort(String(base), baseCurrency)}`}
@@ -50,4 +51,12 @@ export function AccountBalances({ accounts, baseCurrency }: { accounts: AccountS
           </ul>}
     </Panel>
   );
+}
+
+/** Exact own-currency balance; for a converted account, the estimate and where its rate came from. */
+function foreignTip(account: AccountSummaryDTO, baseCurrency: string): string {
+  const own = formatMoney(account.currentBalance, account.currency);
+  if (account.currency === baseCurrency || account.baseCurrencyBalance === null || account.exchangeRate === null) return own;
+  const date = account.ratesAsOf ? `, ${formatRateDate(account.ratesAsOf)}` : '';
+  return `${own} ≈ ${formatMoney(account.baseCurrencyBalance, baseCurrency)} at 1 ${account.currency} = ${formatRate(account.exchangeRate, baseCurrency)} (ECB reference rate${date}). An estimate.`;
 }

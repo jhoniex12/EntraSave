@@ -45,6 +45,18 @@ export function formatMoneyCompact(value: number, currency = 'AUD'): string {
   }).format(value);
 }
 
+/**
+ * An exchange rate as "₱37.12" (per 1 unit of the other currency): two decimals
+ * from 10 up, four below so small rates like JPY→PHP 0.3812 keep meaning.
+ */
+export function formatRate(rate: string, currency: string): string {
+  const n = Number(rate);
+  const digits = Math.abs(n) >= 10 ? 2 : 4;
+  // Both bounds set: older Safari throws when max < the currency's default min.
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits })
+    .format(Number.isFinite(n) ? n : 0);
+}
+
 /** "+₱42,650" / "−₱1,200" (true minus sign), for nets and signed movements. */
 export function formatSignedMoney(value: string, currency = 'AUD', short = true): string {
   const n = Number(value);

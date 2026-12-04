@@ -27,6 +27,10 @@ export interface AccountSummaryDTO extends AccountDTO {
    * Null when the account already uses the base currency or rates are unavailable.
    */
   baseCurrencyBalance: string | null;
+  /** Units of the base currency per 1 unit of the account currency (6 dp); null as above. */
+  exchangeRate: string | null;
+  /** Publication date ("YYYY-MM-DD") of the rate used; null as above. */
+  ratesAsOf: string | null;
 }
 
 export function toAccountDTO(account: Account): AccountDTO {

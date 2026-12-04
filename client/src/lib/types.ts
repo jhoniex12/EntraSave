@@ -46,6 +46,10 @@ export interface AccountSummaryDTO extends AccountDTO {
   netThisMonth: string;
   /** Estimated current balance in the base currency; null if same currency or rates unavailable. */
   baseCurrencyBalance: string | null;
+  /** Base-currency units per 1 account-currency unit; null if same currency or rates unavailable. */
+  exchangeRate: string | null;
+  /** Date ("YYYY-MM-DD") of the rate used; null as above. */
+  ratesAsOf: string | null;
 }
 
 export interface CategoryDTO {
