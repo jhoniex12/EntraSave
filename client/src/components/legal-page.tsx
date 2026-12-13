@@ -1,3 +1,4 @@
+import { Brand } from '@/components/brand';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -17,20 +18,16 @@ export function LegalPage({
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-900">
-      <header className="border-b border-neutral-200 bg-white">
+    <div className="min-h-screen bg-page text-ink">
+      <header className="border-b border-line bg-card">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-5 py-4 sm:px-6">
-          <Link to="/" aria-label="EntraSave home" className="flex items-center gap-2">
-            <img src="/brand/logo-mark.svg" alt="" width={32} height={32} className="h-8 w-8 dark:hidden" />
-            <img src="/brand/logo-mark-light.svg" alt="" width={32} height={32} className="hidden h-8 w-8 dark:block" />
-            <span className="text-lg font-semibold tracking-tight">Entra<span className="text-emerald-600">Save</span></span>
-          </Link>
+          <Brand />
           <Link to="/" className="text-sm font-medium text-neutral-600 hover:text-emerald-700">Back to home</Link>
         </div>
       </header>
 
       <main className="mx-auto max-w-4xl px-5 py-12 sm:px-6 sm:py-16">
-        <div className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm sm:p-10">
+        <div className="rounded-3xl border border-line bg-card p-6 shadow-sm sm:p-10">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-600">Legal</p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
           <p className="mt-4 max-w-3xl text-sm leading-7 text-neutral-600 sm:text-base">{summary}</p>
@@ -39,7 +36,7 @@ export function LegalPage({
         </div>
       </main>
 
-      <footer className="border-t border-neutral-200 bg-white">
+      <footer className="border-t border-line bg-card">
         <nav className="mx-auto flex max-w-4xl flex-wrap gap-x-5 gap-y-2 px-5 py-6 text-sm text-neutral-500 sm:px-6" aria-label="Legal">
           <Link to="/privacy" className="hover:text-emerald-700">Privacy</Link>
           <Link to="/terms" className="hover:text-emerald-700">Terms</Link>

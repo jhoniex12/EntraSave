@@ -1,3 +1,4 @@
+import { PageHeader, primaryAction } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
@@ -48,13 +49,11 @@ export function BudgetsPage() {
 
   return (
     <div className="space-y-6 pb-10">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-3xl">Budgets</h1>
-          <p className="mt-1 text-sm text-neutral-500">Review your monthly budget performance and drill into category details.</p>
-        </div>
-        <Link to="/settings/budget" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-neutral-200 px-4 text-sm font-semibold text-neutral-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700">Manage budgets</Link>
-      </div>
+      <PageHeader
+        title="Budgets"
+        description="Compare spending against monthly limits by category."
+        action={<Link to="/settings/budget" className={primaryAction}>Manage budgets</Link>}
+      />
 
       <section className="rounded-3xl border border-neutral-200/80 bg-white p-4 shadow-sm sm:p-5">
         <div className="flex items-center justify-between gap-2">

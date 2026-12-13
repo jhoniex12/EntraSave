@@ -7,7 +7,7 @@ const MAX_ROWS = 6;
 
 /**
  * The dashboard's problem view: this month's spending against each budget,
- * most-used first. Healthy bars stay pale; a near-limit bar turns warm and an
+ * most-used first. Healthy bars stay green; a near-limit bar turns warm and an
  * over-budget bar turns red with a ▲ cue and the limit marked on the track.
  * Each row opens that category's transactions — the action sits on the flag.
  */
@@ -51,9 +51,9 @@ function BudgetRow({ budget, name, currency, monthKey }: { budget: BudgetStatusD
   const limitPct = (limit / scale) * 100;
   const over = budget.status === 'OVER';
   const near = budget.status === 'NEAR';
-  // Intensity grows toward the problem: pale when healthy, pale amber from 80%,
+  // Intensity grows toward the problem: green when healthy, amber from 80%,
   // full amber from 95%, red past the limit.
-  const fill = over ? 'bg-down' : near && budget.usagePercent >= 95 ? 'bg-warn' : near ? 'bg-warn/45' : 'bg-ink-2/25';
+  const fill = over ? 'bg-down' : near && budget.usagePercent >= 95 ? 'bg-warn' : near ? 'bg-warn/75' : 'bg-chart/75';
   const diff = Math.abs(limit - spent);
   const state = over ? `${formatMoney(String(diff), currency)} over` : `${formatMoney(String(diff), currency)} left`;
   const pct = Math.round(budget.usagePercent);

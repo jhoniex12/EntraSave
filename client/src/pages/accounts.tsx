@@ -1,3 +1,4 @@
+import { PageHeader, primaryAction } from '@/components/ui';
 import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { api } from '@/lib/endpoints';
 import { ApiError } from '@/lib/api';
@@ -107,7 +108,13 @@ export function AccountsPage() {
     <div className="space-y-8 pb-10">
       {error && <p className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
       <section>
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-emerald-600">Your money</p><h2 className="text-xl font-semibold tracking-tight text-neutral-900">Your accounts</h2><p className="mt-1 text-sm text-neutral-500">Edit starting balances, categories, names, or account status.</p></div><button onClick={() => setDialog({ kind: 'create' })} className="min-h-11 touch-manipulation rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700">+ Add account</button></div>
+        <div className="mb-6">
+          <PageHeader
+            title="Accounts"
+            description="Review balances and manage your accounts."
+            action={<button onClick={() => setDialog({ kind: 'create' })} className={primaryAction}>+ Add account</button>}
+          />
+        </div>
       {loading ? (
         <p className="text-sm text-neutral-500">Loading…</p>
       ) : accounts.length === 0 ? (
@@ -305,7 +312,7 @@ function ExchangeRates({ accounts, baseCurrency }: { accounts: AccountSummaryDTO
   }
   if (rates.size === 0) return null;
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-card px-4 py-3 shadow-card">
+    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-card px-4 py-3 shadow-panel">
       <span className="text-[13px] text-ink-2">Exchange rates</span>
       <ul className="flex min-w-0 flex-wrap gap-2">
         {[...rates].map(([currency, rate]) => (

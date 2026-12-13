@@ -1,3 +1,4 @@
+import { Brand } from '@/components/brand';
 import { useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
@@ -54,41 +55,38 @@ export function AppLayout() {
   const initial = (user.displayName ?? user.email).charAt(0).toUpperCase();
 
   return (
-    <div className="min-h-screen bg-neutral-50">
-      <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white/90 backdrop-blur">
-        <div className={`mx-auto flex items-center justify-between px-6 py-3 ${width}`}>
-          <div className="flex items-center gap-8">
-          <NavLink to="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight text-neutral-900" aria-label="EntraSave home">
-            <img src="/brand/logo-mark.svg" alt="" width={32} height={32} className="h-8 w-8 dark:hidden" />
-            <img src="/brand/logo-mark-light.svg" alt="" width={32} height={32} className="hidden h-8 w-8 dark:block" />
-            <span>Entra<span className="text-emerald-500">Save</span></span>
-          </NavLink>
+    <div className="min-h-screen bg-page text-ink">
+      <header className="sticky top-0 z-30 border-b border-line bg-card/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-5 lg:px-8 lg:py-4">
+          <div className="flex items-center gap-2 lg:gap-12">
+            <Brand />
 
-          <nav className="hidden items-center gap-1 sm:flex">
-            {NAV.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  `rounded-lg px-3 py-1.5 text-sm font-medium ${
-                    isActive
-                      ? 'bg-neutral-100 text-neutral-900'
-                      : 'text-neutral-500 hover:text-neutral-900'
-                  }`
-                }
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
+            <nav className="hidden items-center sm:flex md:gap-1">
+              {NAV.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `inline-flex min-h-11 items-center rounded-full px-1.5 text-[13px] font-semibold md:px-3 md:text-sm lg:px-5 ${
+                      isActive
+                        ? 'bg-money/10 text-money'
+                        : 'text-ink-2 hover:bg-soft hover:text-ink'
+                    }`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
           </div>
 
           <div className="flex items-center">
-            <div className="relative">
+            <div className="relative" onKeyDown={e => { if (e.key === 'Escape') setMenuOpen(false); }}>
               <button
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
-                className="grid h-11 w-11 touch-manipulation place-items-center overflow-hidden rounded-full border-2 border-white bg-emerald-100 text-sm font-semibold text-emerald-800 shadow-sm ring-1 ring-neutral-200 transition hover:ring-2 hover:ring-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:h-10 sm:w-10"
+                className="grid h-11 w-11 touch-manipulation place-items-center overflow-hidden rounded-full bg-forest text-sm font-semibold text-on-forest ring-offset-2 ring-offset-card transition hover:ring-2 hover:ring-money/30"
+                aria-label="Profile menu"
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
               >
@@ -97,17 +95,18 @@ export function AppLayout() {
               {menuOpen && (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-                  <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-neutral-200 bg-white p-2 shadow-md" role="menu">
+                  <div className="absolute right-0 z-20 mt-2 max-h-[calc(100dvh-8rem)] w-56 overflow-y-auto rounded-2xl border border-line bg-card p-2 shadow-pop" role="menu">
                     <div className="px-3 py-2">
                       <p className="truncate text-sm font-medium text-neutral-900">{user.displayName ?? 'Account'}</p>
                       <p className="truncate text-xs text-neutral-500">{user.email}</p>
                     </div>
-                    <NavLink to="/manage-account" onClick={() => setMenuOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50" role="menuitem">Manage account</NavLink>
-                    <NavLink to="/vault" onClick={() => setMenuOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50" role="menuitem">Password vault</NavLink>
+                    <NavLink to="/budgets" onClick={() => setMenuOpen(false)} className="block min-h-11 rounded-lg px-3 py-3 text-sm font-medium text-ink-2 hover:bg-soft sm:hidden" role="menuitem">Budgets</NavLink>
+                    <NavLink to="/manage-account" onClick={() => setMenuOpen(false)} className="block min-h-11 rounded-lg px-3 py-3 text-sm font-medium text-neutral-600 hover:bg-neutral-50" role="menuitem">Manage account</NavLink>
+                    <NavLink to="/vault" onClick={() => setMenuOpen(false)} className="block min-h-11 rounded-lg px-3 py-3 text-sm font-medium text-neutral-600 hover:bg-neutral-50" role="menuitem">Password vault</NavLink>
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="mt-1 w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-600 hover:bg-rose-50"
+                      className="mt-1 min-h-11 w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-600 hover:bg-rose-50"
                       role="menuitem"
                     >
                       Sign out
@@ -120,12 +119,12 @@ export function AppLayout() {
         </div>
       </header>
 
-      <main className={`mobile-main mx-auto w-full min-w-0 px-4 py-6 sm:px-6 sm:py-8 ${width}`}>
+      <main className={`mobile-main mx-auto w-full min-w-0 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 ${width}`}>
         <Outlet />
       </main>
       <TooltipHost />
 
-      <nav className="mobile-nav fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 backdrop-blur sm:hidden" aria-label="Mobile navigation">
+      <nav className="mobile-nav fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 backdrop-blur sm:hidden" aria-label="Mobile navigation">
         <div className="mx-auto flex max-w-md items-stretch justify-between px-2">
           {MOBILE_LEFT.map((item) => <MobileNavItem key={item.to} {...item} />)}
 
@@ -133,7 +132,7 @@ export function AppLayout() {
             <NavLink
               to="/transactions?add=1"
               aria-label="Add transaction"
-              className="-mt-6 flex h-14 w-14 touch-manipulation items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg shadow-emerald-600/30 ring-4 ring-white transition hover:bg-emerald-700 active:scale-95"
+              className="-mt-6 flex h-14 w-14 touch-manipulation items-center justify-center rounded-full bg-forest text-on-forest shadow-lg ring-4 ring-card transition hover:bg-money active:scale-95"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="h-7 w-7" aria-hidden="true">
                 <path d="M12 5v14M5 12h14" />
@@ -153,12 +152,12 @@ function MobileNavItem({ to, label, icon }: { to: string; label: string; icon: s
     <NavLink
       to={to}
       className={({ isActive }) =>
-        `flex flex-1 touch-manipulation flex-col items-center gap-0.5 py-2 text-[10px] ${
-          isActive ? 'text-emerald-600' : 'text-neutral-500'
+        `flex flex-1 touch-manipulation flex-col items-center gap-1 py-2.5 text-[11px] ${
+          isActive ? 'font-bold text-money' : 'font-medium text-muted'
         }`
       }
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="size-[22px]" aria-hidden="true">
         <path d={icon} />
       </svg>
       <span>{label}</span>

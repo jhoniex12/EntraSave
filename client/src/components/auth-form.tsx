@@ -52,67 +52,57 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const otherLabel = mode === 'sign-in' ? 'Create an account' : 'Already have an account?';
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-7 shadow-sm">
-      <h1 className="text-2xl font-semibold text-neutral-900">
-        {mode === 'sign-in' ? 'Sign in to EntraSave' : 'Create your EntraSave account'}
-      </h1>
-      <p className="mt-2 text-sm text-neutral-500">
-        {mode === 'sign-in' ? 'Access your private finance dashboard.' : 'Start tracking your finances securely.'}
-      </p>
-
-      <div className="mt-6 grid gap-3">
-        <OAuthLink provider="google" enabled={providers.googleEnabled} returnTo={returnTo} />
-        <OAuthLink provider="facebook" enabled={providers.facebookEnabled} returnTo={returnTo} />
-      </div>
-      <div className="my-6 flex items-center gap-3 text-xs text-neutral-400">
-        <span className="h-px flex-1 bg-neutral-200" />or use email<span className="h-px flex-1 bg-neutral-200" />
-      </div>
+    <>
+      {(providers.googleEnabled || providers.facebookEnabled) && (
+        <>
+          <div className="grid gap-3">
+            {providers.googleEnabled && <OAuthLink provider="google" returnTo={returnTo} />}
+            {providers.facebookEnabled && <OAuthLink provider="facebook" returnTo={returnTo} />}
+          </div>
+          <div className="my-5 flex items-center gap-3 text-xs text-muted">
+            <span className="h-px flex-1 bg-line" />or use email<span className="h-px flex-1 bg-line" />
+          </div>
+        </>
+      )}
 
       <form onSubmit={onSubmit} className="space-y-4">
         {mode === 'sign-up' && (
-          <label className="block text-sm font-medium text-neutral-700">
+          <label className="block text-sm font-medium text-ink-2">
             Display name
-            <input name="displayName" autoComplete="name" maxLength={100} className="mt-1.5 w-full rounded-lg border border-neutral-300 px-3 py-2 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" />
+            <input name="displayName" autoComplete="name" maxLength={100} className="mt-1.5 min-h-11 w-full rounded-xl border border-line-strong bg-card px-3 py-2 text-ink outline-none focus:border-money focus:ring-2 focus:ring-money/15" />
           </label>
         )}
-        <label className="block text-sm font-medium text-neutral-700">
+        <label className="block text-sm font-medium text-ink-2">
           Email
-          <input name="email" type="email" autoComplete="email" required maxLength={254} className="mt-1.5 w-full rounded-lg border border-neutral-300 px-3 py-2 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" />
+          <input name="email" type="email" autoComplete="email" required maxLength={254} className="mt-1.5 min-h-11 w-full rounded-xl border border-line-strong bg-card px-3 py-2 text-ink outline-none focus:border-money focus:ring-2 focus:ring-money/15" />
         </label>
-        <label className="block text-sm font-medium text-neutral-700">
+        <label className="block text-sm font-medium text-ink-2">
           Password
-          <input name="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} required minLength={8} maxLength={128} className="mt-1.5 w-full rounded-lg border border-neutral-300 px-3 py-2 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100" />
+          <input name="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} required minLength={8} maxLength={128} className="mt-1.5 min-h-11 w-full rounded-xl border border-line-strong bg-card px-3 py-2 text-ink outline-none focus:border-money focus:ring-2 focus:ring-money/15" />
           {mode === 'sign-up' && (
             password
               ? <PasswordStrengthMeter strength={strength} />
-              : <span className="mt-1 block text-xs font-normal text-neutral-400">At least 8 characters, with an uppercase letter, a number, and a special character.</span>
+              : <span className="mt-1 block text-xs font-normal text-muted">At least 8 characters, with uppercase and lowercase letters, a number, and a special character.</span>
           )}
         </label>
         {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
-        <button disabled={pending} className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">
+        <button disabled={pending} className="min-h-12 w-full rounded-full bg-forest px-4 py-2.5 text-sm font-semibold text-on-forest hover:bg-forest/90 disabled:cursor-not-allowed disabled:opacity-60">
           {pending ? 'Please wait…' : mode === 'sign-in' ? 'Sign in' : 'Create account'}
         </button>
       </form>
 
-      <Link to={`/${otherMode}?returnTo=${encodeURIComponent(returnTo)}`} className="mt-5 block text-center text-sm font-medium text-emerald-700 hover:text-emerald-800">
+      <Link to={`/${otherMode}?returnTo=${encodeURIComponent(returnTo)}`} className="mt-3 flex min-h-11 items-center justify-center text-center text-sm font-semibold text-money hover:underline">
         {otherLabel}
       </Link>
-    </div>
+    </>
   );
 }
 
-function OAuthLink({ provider, enabled, returnTo }: { provider: 'google' | 'facebook'; enabled: boolean; returnTo: string }) {
+function OAuthLink({ provider, returnTo }: { provider: 'google' | 'facebook'; returnTo: string }) {
   const label = provider === 'google' ? 'Continue with Google' : 'Continue with Facebook';
-  if (!enabled) {
-    return (
-      <span className="flex cursor-not-allowed items-center justify-center gap-2.5 rounded-lg border border-neutral-200 px-4 py-2.5 text-center text-sm text-neutral-400" title="Provider is not configured">
-        <ProviderIcon provider={provider} />{label}
-      </span>
-    );
-  }
   // Full-page navigation to the API's OAuth start endpoint (server-generated URL).
   return (
-    <a href={`/api/auth/oauth/${provider}?returnTo=${encodeURIComponent(returnTo)}`} className="flex items-center justify-center gap-2.5 rounded-lg border border-neutral-300 px-4 py-2.5 text-center text-sm font-medium text-neutral-700 hover:bg-neutral-50">
+    <a href={`/api/auth/oauth/${provider}?returnTo=${encodeURIComponent(returnTo)}`} className="flex items-center justify-center gap-2.5 min-h-11 rounded-xl border border-line-strong px-4 py-2.5 text-center text-sm font-medium text-ink-2 hover:bg-soft">
       <ProviderIcon provider={provider} />{label}
     </a>
   );

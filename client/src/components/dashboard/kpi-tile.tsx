@@ -1,10 +1,6 @@
 import type { ReactNode } from 'react';
 
-/**
- * A report-only KPI card: label + monochrome icon square, the number, and one
- * baseline ("₱180,000 in Oct"). The explanation is the tooltip (`tip`), never a
- * sentence under the number. Colour only for a problem (`tone="down"`).
- */
+/** Each figure keeps the comparison neutral while the period is still in progress. */
 export function KpiTile({ label, value, exact, tip, footer, icon, tone = 'neutral', className = '' }: {
   label: string;
   value: string;
@@ -13,24 +9,36 @@ export function KpiTile({ label, value, exact, tip, footer, icon, tone = 'neutra
   tip?: string;
   footer?: ReactNode;
   icon: ReactNode;
-  tone?: 'neutral' | 'down';
+  tone?: 'neutral' | 'down' | 'balance' | 'income' | 'expense';
   className?: string;
 }) {
   const tipText = [exact, tip].filter(Boolean).join(' · ');
+  const balance = tone === 'balance';
+  const iconStyle = balance ? 'bg-on-forest/15'
+    : tone === 'income' ? 'bg-chart/10 text-money'
+    : tone === 'expense' ? 'bg-down/10 text-down'
+    : 'bg-soft text-ink-2';
   return (
     <div
       tabIndex={tipText ? 0 : undefined}
       data-tip={tipText || undefined}
-      className={`min-w-0 rounded-2xl border border-line bg-card px-4 py-3.5 shadow-card outline-none focus-visible:ring-2 focus-visible:ring-money/40 sm:px-5 sm:py-4 ${className}`}
+      className={`relative isolate min-w-0 overflow-hidden rounded-[20px] border border-line px-3.5 py-4 shadow-panel outline-none focus-visible:ring-2 focus-visible:ring-money/40 sm:px-4 sm:py-5 xl:px-5 ${balance ? 'bg-forest text-on-forest' : 'bg-card text-ink'} ${className}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[13px] text-ink-2 sm:text-[14px]">{label}</span>
-        <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-soft text-muted">{icon}</span>
+      {balance && (
+        <svg aria-hidden="true" viewBox="0 0 160 96" className="absolute bottom-0 right-0 -z-10 w-40 stroke-current opacity-[.14]" fill="none">
+          {Array.from({ length: 10 }, (_, i) => (
+            <path key={i} transform={`translate(${i * 5} ${i * 4})`} d="M0 100C25 56 80 104 105 44Q122 8 166 6" />
+          ))}
+        </svg>
+      )}
+      <div className="flex items-center justify-between gap-1">
+        <span className="truncate text-[13px] font-medium sm:text-sm">{label}</span>
+        <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-full sm:size-8 ${iconStyle}`}>{icon}</span>
       </div>
-      <p className={`mt-1.5 truncate text-[22px] font-semibold leading-tight tracking-[-0.03em] tnum sm:text-[26px] ${tone === 'down' ? 'text-down' : 'text-ink'}`}>
+      <p className={`mt-2 truncate text-[21px] font-bold leading-tight tracking-[-0.04em] tnum sm:text-2xl xl:text-[28px] ${tone === 'down' ? 'text-down' : ''}`}>
         {value}
       </p>
-      <div className="mt-1 truncate text-[12px] text-muted tnum">{footer ?? ' '}</div>
+      <div className={`mt-1 truncate text-xs tnum ${balance ? 'opacity-80' : 'text-muted'}`}>{footer ?? ' '}</div>
     </div>
   );
 }

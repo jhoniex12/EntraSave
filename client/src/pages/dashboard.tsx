@@ -1,14 +1,3 @@
-/*
- * Dashboard — one question: "Am I saving this month, and is any spending over
- * budget?" Built on the dashboard-design rules: report-only KPI cards with one
- * neutral baseline each (the current month is unfinished, so it is never
- * coloured against a full previous month), the budget view as the problem view
- * above the fold, ranked lists with share bars instead of a donut, a pastel bar
- * chart with the unfinished month dashed, and explanations in tooltips only.
- *
- * Deviation: EntraSave's emerald brand is the money/accent hue (the project's
- * design system wins over the skill's default blue).
- */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '@/lib/endpoints';
@@ -86,10 +75,10 @@ export function DashboardPage() {
   const baseCurrency = user?.baseCurrency ?? summary?.currency ?? 'AUD';
 
   const header = (
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div className="min-w-0">
-        <h1 className="truncate text-[22px] font-semibold tracking-[-0.02em] text-ink sm:text-[26px]">Hi, {firstName}</h1>
-        <p className="mt-0.5 text-[13px] text-muted">
+        <h1 className="truncate text-2xl font-semibold tracking-[-0.04em] text-ink sm:text-[32px]">Hi, {firstName}</h1>
+        <p className="mt-1 text-sm text-muted">
           {period === 'month'
             ? now.toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' })
             : `Jan – ${now.toLocaleDateString('en-AU', { month: 'short', timeZone: 'UTC' })} ${year}`}
@@ -102,7 +91,7 @@ export function DashboardPage() {
             <select
               value={accountId}
               onChange={(event) => setAccountId(event.target.value)}
-              className="h-9 w-full min-w-0 appearance-none rounded-[10px] border border-line bg-card pl-3 pr-8 text-[13px] font-medium text-ink shadow-card outline-none focus-visible:ring-2 focus-visible:ring-money/40 sm:w-52"
+              className="h-11 w-full min-w-0 appearance-none rounded-[10px] border border-line bg-card pl-3 pr-8 text-[13px] font-medium text-ink shadow-panel outline-none focus-visible:ring-2 focus-visible:ring-money/40 sm:w-52"
             >
               <option value="">All accounts</option>
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
@@ -115,12 +104,12 @@ export function DashboardPage() {
           <span
             tabIndex={0}
             data-tip={`Totals in ${summary.currency}. Other currencies converted at European Central Bank reference rates from ${formatRateDate(summary.ratesAsOf)}; converted figures are estimates.`}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-card px-3 text-[13px] text-ink-2 shadow-card outline-none focus-visible:ring-2 focus-visible:ring-money/40"
+            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-card px-3 text-[13px] text-ink-2 shadow-panel outline-none focus-visible:ring-2 focus-visible:ring-money/40"
           >
             {summary.currency} <span className="text-muted">· est.</span>
           </span>
         )}
-        <Link to="/transactions?add=1" className="hidden h-9 items-center gap-1.5 rounded-[10px] bg-money px-3.5 text-[13px] font-medium text-on-money shadow-card hover:bg-money/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-money/40 focus-visible:ring-offset-2 sm:inline-flex">
+        <Link to="/transactions?add=1" className="hidden h-11 items-center gap-1.5 rounded-full bg-forest px-5 text-sm font-semibold text-on-forest shadow-panel hover:bg-forest/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-money/40 focus-visible:ring-offset-2 sm:inline-flex">
           <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
           Add transaction
         </Link>
@@ -162,10 +151,11 @@ export function DashboardPage() {
       {error && <p role="alert" className="rounded-xl border border-down/20 bg-down/[.06] px-4 py-3 text-[13px] text-ink">{error} These are the last numbers loaded.</p>}
 
       <div className={`space-y-5 transition-opacity sm:space-y-6 ${refreshing ? 'pointer-events-none opacity-40' : ''}`} aria-busy={refreshing}>
-        <section aria-label="Key figures" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+        <section aria-label="Key figures" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
           <KpiTile
-            className="col-span-2 sm:col-span-1"
-            label="Balance"
+            className="col-span-2 lg:col-span-1"
+            label="Total balance"
+            tone="balance"
             icon={KpiIcons.balance}
             value={formatMoneyShort(summary.totalBalance, currency)}
             exact={formatMoney(summary.totalBalance, currency)}
@@ -174,6 +164,7 @@ export function DashboardPage() {
           />
           <KpiTile
             label="Income"
+            tone="income"
             icon={KpiIcons.income}
             value={formatMoneyShort(income, currency)}
             exact={formatMoney(income, currency)}
@@ -182,6 +173,7 @@ export function DashboardPage() {
           />
           <KpiTile
             label="Expenses"
+            tone="expense"
             icon={KpiIcons.expense}
             value={formatMoneyShort(expense, currency)}
             exact={formatMoney(expense, currency)}
@@ -189,7 +181,7 @@ export function DashboardPage() {
             footer={isMonth ? (previous ? `${formatMoneyShort(previous.expense, currency)} in ${previous.label}` : undefined) : `${avg(expense)} / mo avg`}
           />
           <KpiTile
-            label="Net"
+            label="Net income"
             icon={KpiIcons.net}
             tone={Number(net) < 0 ? 'down' : 'neutral'}
             value={formatSignedMoney(net, currency)}
@@ -254,16 +246,16 @@ function savingsRate(income: string, net: string): number | null {
 function DashboardSkeleton() {
   return (
     <div className="space-y-5 sm:space-y-6" aria-busy="true" aria-label="Loading dashboard">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
         {[0, 1, 2, 3, 4].map((i) => (
-          <div key={i} className={`rounded-2xl border border-line bg-card px-5 py-4 shadow-card ${i === 0 ? 'col-span-2 sm:col-span-1' : ''}`}>
+          <div key={i} className={`rounded-2xl border border-line bg-card px-5 py-4 shadow-panel ${i === 0 ? 'col-span-2 lg:col-span-1' : ''}`}>
             <Skeleton className="h-4 w-20" /><Skeleton className="mt-3 h-7 w-28" /><Skeleton className="mt-2 h-3 w-24" />
           </div>
         ))}
       </div>
       <div className="grid gap-5 sm:gap-6 lg:grid-cols-12">
-        <div className="h-80 rounded-2xl border border-line bg-card shadow-card lg:col-span-7" />
-        <div className="h-80 rounded-2xl border border-line bg-card shadow-card lg:col-span-5" />
+        <div className="h-80 rounded-2xl border border-line bg-card shadow-panel lg:col-span-7" />
+        <div className="h-80 rounded-2xl border border-line bg-card shadow-panel lg:col-span-5" />
       </div>
     </div>
   );

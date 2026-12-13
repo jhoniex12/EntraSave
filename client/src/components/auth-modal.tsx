@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Modal } from '@/components/modal';
+import { useNavigate } from 'react-router-dom';
 import { AuthForm } from '@/components/auth-form';
 
 /**
@@ -10,49 +10,18 @@ import { AuthForm } from '@/components/auth-form';
  */
 export function AuthModal({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-
+  // returnTo is for a successful login. Cancelling must not reopen a protected route.
   function close() {
-    const returnTo = params.get('returnTo');
-    navigate(returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/', { replace: true });
+    navigate('/', { replace: true });
   }
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') close();
-    }
-    document.addEventListener('keydown', onKey);
-    // Prevent the page behind the modal from scrolling while it is open.
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={mode === 'sign-in' ? 'Sign in' : 'Create your account'}
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-neutral-900/50 p-4 backdrop-blur-sm"
-      onClick={close}
+    <Modal
+      title={mode === 'sign-in' ? 'Sign in to EntraSave' : 'Create your account'}
+      subtitle={mode === 'sign-in' ? 'Welcome back to your dashboard.' : 'Start tracking your finances with EntraSave.'}
+      onClose={close}
     >
-      <div className="relative my-8 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Close"
-          className="absolute right-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-full text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-5 w-5" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
-        <AuthForm mode={mode} />
-      </div>
-    </div>
+      <AuthForm mode={mode} />
+    </Modal>
   );
 }

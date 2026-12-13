@@ -7,6 +7,20 @@ import { Link } from 'react-router-dom';
  * means something.
  */
 
+export function PageHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-[-0.04em] text-ink sm:text-[32px]">{title}</h1>
+        {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export const primaryAction = 'inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-forest px-5 text-sm font-semibold text-on-forest transition hover:bg-forest/90 disabled:opacity-50';
+
 /** A dashboard panel: title row (+ optional label/value and action), then content. */
 export function Panel({ title, meta, action, value, children, className = '', bodyClassName = '' }: {
   title: string;
@@ -21,12 +35,12 @@ export function Panel({ title, meta, action, value, children, className = '', bo
   bodyClassName?: string;
 }) {
   return (
-    <section className={`min-w-0 rounded-2xl border border-line bg-card shadow-card ${className}`}>
-      <header className="flex items-start justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
+    <section className={`h-full min-w-0 rounded-[20px] border border-line bg-card shadow-panel ${className}`}>
+      <header className="flex flex-wrap items-start justify-between gap-2 px-4 pt-4 sm:px-5 sm:pt-5">
         <div className="min-w-0">
-          <h2 className="flex items-baseline gap-2 text-[15px] font-semibold text-ink">
+          <h2 className="flex items-baseline gap-2 text-lg font-semibold tracking-tight text-ink">
             <span className="truncate">{title}</span>
-            {meta && <span className="shrink-0 text-[13px] font-normal text-muted">{meta}</span>}
+            {meta && <span className="shrink-0 text-[13px] font-normal tracking-normal text-muted">{meta}</span>}
           </h2>
           {value && <div className="mt-1">{value}</div>}
         </div>
@@ -40,7 +54,7 @@ export function Panel({ title, meta, action, value, children, className = '', bo
 /** A quiet text link for panel actions ("All", "Edit"). */
 export function PanelLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-[13px] font-medium text-ink-2 hover:bg-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-money/40">
+    <Link to={to} className="inline-flex min-h-10 items-center rounded-full bg-money/5 px-3.5 text-[13px] font-semibold text-money hover:bg-money/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-money/40">
       {children}
     </Link>
   );
@@ -67,9 +81,9 @@ export function Segmented<T extends string>({ value, options, onChange, label, s
   label: string;
   size?: 'sm' | 'md';
 }) {
-  const item = size === 'sm' ? 'min-h-8 px-2.5 text-[12px]' : 'min-h-9 px-3.5 text-[13px]';
+  const item = size === 'sm' ? 'min-h-10 px-2.5 text-[12px]' : 'min-h-10 px-3.5 text-[13px]';
   return (
-    <div role="group" aria-label={label} className="flex min-w-0 rounded-[10px] bg-soft p-0.5">
+    <div role="group" aria-label={label} className="flex min-w-0 rounded-xl bg-soft p-0.5">
       {options.map((option) => (
         <button
           key={option.value}
@@ -77,7 +91,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, s
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
           title={option.label}
-          className={`min-w-0 flex-1 truncate rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-money/40 ${item} ${value === option.value ? 'bg-card text-ink shadow-card' : 'text-muted hover:text-ink'}`}
+          className={`min-w-0 flex-1 truncate rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-money/40 ${item} ${value === option.value ? 'bg-card text-ink shadow-panel' : 'text-muted hover:text-ink'}`}
         >
           {option.label}
         </button>

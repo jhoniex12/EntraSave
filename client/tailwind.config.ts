@@ -14,7 +14,14 @@ const config: Config = {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"DM Sans Variable"', 'system-ui', 'sans-serif'],
+        serif: ['"Lora Variable"', 'Georgia', 'serif'],
+      },
       colors: {
+        forest: token('forest'),
+        'on-forest': token('on-forest'),
+        chart: token('chart'),
         page: token('page'),
         card: token('card'),
         soft: token('soft'),
@@ -31,7 +38,8 @@ const config: Config = {
         'line-strong': 'rgb(var(--c-line) / 0.15)',
       },
       boxShadow: {
-        card: '0 1px 2px rgb(0 0 0 / .04), 0 1px 1px rgb(0 0 0 / .02)',
+        panel: '0 4px 14px rgb(10 57 43 / .035), 0 1px 2px rgb(10 57 43 / .04)',
+        float: '0 22px 52px -14px rgb(10 57 43 / .24), 0 3px 12px rgb(10 57 43 / .06)',
         pop: '0 12px 32px -8px rgb(0 0 0 / .22), 0 0 0 1px rgb(0 0 0 / .06)',
       },
     },

@@ -1,3 +1,4 @@
+import { PageHeader, primaryAction } from '@/components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '@/lib/endpoints';
@@ -195,14 +196,18 @@ export function TransactionsPage() {
 
   return (
     <div className="space-y-8 pb-10">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><div><h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-3xl">Transactions</h1><p className="mt-0.5 text-sm text-neutral-500">Review your balances and activity, or record something new.</p></div><button onClick={() => setAdding(true)} disabled={accounts.length === 0} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">+ Add transaction</button></div>
+      <PageHeader
+        title="Transactions"
+        description="Review balances, income and spending."
+        action={<button onClick={() => setAdding(true)} disabled={accounts.length === 0} className={primaryAction}>+ Add transaction</button>}
+      />
 
       {error && <p className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
 
       <div className="space-y-4">
         {/* Controls: period, month navigation, and filters */}
         <div className="rounded-3xl border border-neutral-200/80 bg-white p-4 shadow-sm">
-          <div className="flex flex-col gap-3 xl:flex-row xl:flex-wrap xl:items-end xl:gap-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end lg:gap-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
               <div className="grid grid-cols-2 gap-1 rounded-xl bg-neutral-100 p-1 sm:inline-grid sm:w-auto" role="group" aria-label="Summary period">
                 <button type="button" onClick={() => setPeriod('month')} aria-pressed={period === 'month'} className={`min-h-10 rounded-lg px-6 text-sm font-semibold transition ${period === 'month' ? 'bg-white text-emerald-700 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}>Month</button>
@@ -216,7 +221,7 @@ export function TransactionsPage() {
                   : <button type="button" onClick={() => shift(1)} aria-label="Next period" className="grid min-h-9 min-w-9 place-items-center rounded-lg text-neutral-500 transition hover:bg-emerald-50 hover:text-emerald-700"><ChevronRightIcon /></button>}
               </div>
             </div>
-            <div className="flex items-end gap-3 sm:flex-wrap xl:border-l xl:border-neutral-200 xl:pl-4">
+            <div className="flex items-end gap-3 sm:flex-wrap lg:border-l lg:border-line lg:pl-4">
               <label className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none"><span className="text-[11px] font-medium text-neutral-500">Account</span><select value={accountId} onChange={(event) => setAccountId(event.target.value)} className="min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 sm:w-48"><option value="">All accounts</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
               <button type="button" onClick={() => { setCategoryId(''); setAccountId(''); }} disabled={!hasFilters} title="Clear filters" aria-label="Clear filters" className="relative inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-sm font-medium text-neutral-600 transition enabled:hover:border-emerald-300 enabled:hover:bg-emerald-50 enabled:hover:text-emerald-700 disabled:opacity-50"><FilterIcon className="h-4 w-4" />Filters{hasFilters && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />}</button>
             </div>
@@ -384,7 +389,7 @@ function InlineStartingBalance({ year, month, data, currency, onSaved }: { year:
         value={formatMoney(data.startingBalance, currency)}
         icon={<WalletIcon />}
         action={
-          <button type="button" onClick={() => setEditing(true)} aria-label="Edit starting balance" className="ml-1 shrink-0 text-neutral-300 transition hover:text-emerald-600">
+          <button type="button" onClick={() => setEditing(true)} aria-label="Edit starting balance" className="-my-2 grid size-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-soft hover:text-money">
             <PencilIcon className="h-3.5 w-3.5" />
           </button>
         }
@@ -471,15 +476,16 @@ function TransactionEditor({ transaction, accountName, categories, onClose, onSa
 
 /** A single summary statistic: pastel icon chip, label, and colored value. */
 function StatTile({ label, value, tone = 'neutral', icon, action }: { label: string; value: string; tone?: 'neutral' | 'emerald' | 'rose'; icon: ReactNode; action?: ReactNode }) {
-  const chip = tone === 'emerald' ? 'bg-emerald-50 text-emerald-600' : tone === 'rose' ? 'bg-rose-50 text-rose-500' : 'bg-teal-50 text-teal-600';
-  const valueColor = tone === 'emerald' ? 'text-emerald-600' : tone === 'rose' ? 'text-rose-500' : 'text-neutral-900';
+  const chip = tone === 'rose' ? 'bg-down/10 text-down' : 'bg-money/10 text-money';
+  const valueColor = tone === 'emerald' ? 'text-money' : tone === 'rose' ? 'text-down' : 'text-ink';
   return (
-    <div className="flex items-center gap-3 rounded-2xl px-3 py-3">
-      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${chip}`}>{icon}</span>
-      <div className="min-w-0">
-        <p className="truncate text-xs font-medium text-neutral-500">{label}</p>
-        <p className={`flex items-center text-base font-semibold tabular-nums ${valueColor}`} title={value}><span className="truncate">{value}</span>{action}</p>
+    <div className="min-w-0 rounded-2xl px-2 py-3 sm:px-3">
+      <div className="flex min-h-8 items-center gap-1.5 text-xs font-medium text-muted">
+        <span className={`hidden size-7 shrink-0 place-items-center rounded-full sm:grid ${chip}`}>{icon}</span>
+        {label}
+        {action}
       </div>
+      <p className={`mt-1.5 break-words text-base font-semibold tracking-tight tabular-nums sm:text-lg ${valueColor}`}>{value}</p>
     </div>
   );
 }

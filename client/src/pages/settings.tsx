@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/ui';
 import { Link } from 'react-router-dom';
 
 const SETTINGS_ITEMS = [
@@ -15,7 +16,7 @@ const SETTINGS_ITEMS = [
   },
   {
     to: '/settings/categories',
-    label: 'Category Settings',
+    label: 'Categories',
     description: 'Add, rename, and reorder your categories.',
     icon: <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12" /></svg>,
   },
@@ -30,17 +31,17 @@ const SETTINGS_ITEMS = [
 export function SettingsPage() {
   return (
     <div className="space-y-6 pb-10">
-      <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-3xl">Settings</h1>
+      <PageHeader title="Settings" />
 
-      <section className="overflow-hidden rounded-3xl border border-neutral-200/80 bg-white shadow-sm">
-        <ul className="divide-y divide-neutral-100">
+      <section className="overflow-hidden rounded-3xl border border-line bg-card shadow-panel">
+        <ul className="divide-y divide-line">
           {SETTINGS_ITEMS.map((item) => (
             <li key={item.to}>
-              <Link to={item.to} className="flex items-center gap-4 px-4 py-4 transition hover:bg-neutral-50 sm:px-5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">{item.icon}</span>
+              <Link to={item.to} className="flex items-center gap-4 px-4 py-4 transition hover:bg-soft sm:px-5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-money/10 text-money">{item.icon}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-neutral-800">{item.label}</span>
-                  <span className="block truncate text-xs text-neutral-400 sm:text-sm">{item.description}</span>
+                  <span className="block font-semibold text-ink">{item.label}</span>
+                  <span className="block text-xs text-muted sm:text-sm">{item.description}</span>
                 </span>
                 <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-neutral-300" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
               </Link>

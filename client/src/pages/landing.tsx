@@ -1,426 +1,248 @@
-import type { ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
+import { Brand } from '@/components/brand';
 import { ThemeSelector } from '@/components/theme-selector';
+import { BalancePreview } from './balance-preview';
 
-/**
- * Public EntraSave marketing landing page.
- * Presentation only: no business logic, no data access. Signed-in state comes
- * from the session context (`/me`); Next's `next/link` / `next/image` become
- * react-router `Link` + inline SVG, and the server `readSessionCookie` becomes
- * the `useAuth` hook.
- */
-const features = [
+const NAV = [
+  ['#features', 'Features'],
+  ['#how', 'How it works'],
+  ['#security', 'Security'],
+  ['#faq', 'FAQ'],
+];
+
+const FEATURES = [
   {
-    title: 'Accounts & balances',
-    description:
-      'Track checking, savings, cash, cards and investments — each with its own currency and starting balance.',
-    icon: <path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm13 5h3" />,
+    title: 'All your accounts',
+    description: 'See your cash, savings and everyday balances together.',
+    icon: 'M20 9V7H5a2 2 0 0 1 0-4h13v4M3 5v13a2 2 0 0 0 2 2h15v-4m1-5h-5a2.5 2.5 0 0 0 0 5h5zM16.5 13.5h.1',
   },
   {
-    title: 'Monthly overview',
-    description:
-      'See each month’s starting balance, income, expenses and running total — page back through your history.',
-    icon: <path d="M4 19V5m0 14h16M8 16V9m4 7V6m4 10v-4" />,
+    title: 'Smarter budgets',
+    description: 'Set monthly limits and see when you’re close to overspending.',
+    icon: 'M10 3a9 9 0 1 0 11 11H10zM14 2v8h8a9 9 0 0 0-8-8Z',
   },
   {
-    title: 'Budgets & alerts',
-    description:
-      'Set monthly category budgets and get flagged the moment you’re near — or over — your limit.',
-    icon: <path d="M12 3v18m0-18a9 9 0 1 0 9 9h-9" />,
+    title: 'Spending insights',
+    description: 'Spot patterns in your income and expenses throughout the year.',
+    icon: 'M4 21v-6m7 6V11m7 10V8M3 10l6-5 4 2 7-5m-5 0h5v5',
   },
   {
-    title: 'Smart categories',
-    description:
-      'Organise spending with custom categories you can rename, reorder by drag-and-drop, and budget.',
-    icon: <path d="M4 7h16M4 12h10M4 17h7" />,
-  },
-  {
-    title: 'Multi-currency',
-    description:
-      'Record in AUD, USD, PHP and more. Every account keeps its own currency; pick your display default.',
-    icon: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.4 2.5 13.6 0 18M12 3c-2.5 2.4-2.5 13.6 0 18" />,
-  },
-  {
-    title: 'Private & secure',
-    description:
-      'Per-user isolation, encrypted at rest, and a full audit trail. Your financial data is only ever yours.',
-    icon: <path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Zm0 7v4m-2-2h4" />,
+    title: 'Multiple currencies',
+    description: 'Keep each account in its own currency and see totals in yours.',
+    icon: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM3 12h18M12 3c-5.5 5-5.5 13 0 18 5.5-5 5.5-13 0-18Z',
   },
 ];
 
-const steps = [
-  { title: 'Add your accounts', description: 'Tell EntraSave where your money lives and the balance each one started with.' },
-  { title: 'Record transactions', description: 'Log income and expenses, tagged by category, in seconds — on desktop or mobile.' },
-  { title: 'See the full picture', description: 'Monthly overviews, budgets and category trends keep you on track all year.' },
+const QUESTIONS = [
+  ['Do I need to link my bank?', 'No. Add each account with a starting balance, then enter income, expenses and transfers yourself. You never need to enter your bank login.'],
+  ['Can I use EntraSave on my phone?', 'Yes. Sign in from your phone’s browser to check balances or add a transaction. You can use the same account on your computer.'],
+  ['How do currency conversions work?', 'Choose a base currency in Settings. EntraSave uses reference exchange rates to estimate totals across accounts. Individual transactions stay in their original currency.'],
+  ['What happens when I reach a budget limit?', 'EntraSave highlights categories that are close to or over their limits. You can open a category to review the transactions behind the total.'],
 ];
 
-const budgetRows: Array<{ name: string; spent: string; budget: string; pct: number; status: 'SAFE' | 'NEAR' | 'OVER' }> = [
-  { name: 'Groceries', spent: 'A$445.56', budget: 'A$400.00', pct: 111, status: 'OVER' },
-  { name: 'Transportation', spent: 'A$338.00', budget: 'A$400.00', pct: 85, status: 'NEAR' },
-  { name: 'Eat Out', spent: 'A$212.40', budget: 'A$300.00', pct: 71, status: 'SAFE' },
-  { name: 'House Bills', spent: 'A$181.00', budget: 'A$260.00', pct: 70, status: 'SAFE' },
-];
+const CONTAINER = 'mx-auto w-full max-w-[1256px] px-5 sm:px-10';
+const PRIMARY = 'inline-flex items-center justify-center gap-3 rounded-full bg-forest font-semibold text-on-forest shadow-panel transition hover:bg-forest/90 motion-safe:hover:-translate-y-0.5';
+const HEADING = 'text-balance text-[clamp(2rem,3.7vw,3.25rem)] font-semibold leading-[1.08] tracking-[-0.05em]';
 
-// Totals across the preview budgets, mirroring the dashboard's "Total spending"
-// row. Derived from the rows above so the total can't drift out of sync.
-const parseMoney = (value: string) => Number(value.replace(/[^0-9.]/g, ''));
-const formatAud = (value: number) => `A$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const budgetTotal = (() => {
-  const spent = budgetRows.reduce((sum, b) => sum + parseMoney(b.spent), 0);
-  const budget = budgetRows.reduce((sum, b) => sum + parseMoney(b.budget), 0);
-  const pct = budget > 0 ? (spent / budget) * 100 : 0;
-  return { spent, budget, pct };
-})();
-
-function FeatureIcon({ children }: { children: ReactNode }) {
+function Icon({ path, className = 'size-6' }: { path: string; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" aria-hidden="true">
-      {children}
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={path} />
     </svg>
   );
 }
 
-function Logo() {
+function SiteHeader() {
+  const { user, signOut } = useAuth();
+  const [open, setOpen] = useState(false);
+  const links = NAV.map(([href, label]) => (
+    <a key={href} href={href} onClick={() => setOpen(false)} className="flex min-h-11 items-center hover:text-money">{label}</a>
+  ));
+  const accountAction = user
+    ? <button type="button" onClick={() => { setOpen(false); void signOut(); }} className="min-h-11 hover:text-money">Sign out</button>
+    : <Link to="/sign-in" className="inline-flex min-h-11 items-center hover:text-money">Sign in</Link>;
+
   return (
-    <Link to="/" aria-label="EntraSave home" className="flex items-center gap-2">
-      <img src="/brand/logo-mark.svg" alt="" width={36} height={36} className="h-9 w-9 dark:hidden" />
-      <img src="/brand/logo-mark-light.svg" alt="" width={36} height={36} className="hidden h-9 w-9 dark:block" />
-      <span className="text-xl font-semibold tracking-tight">
-        <span className="text-slate-900 dark:text-white">Entra</span>
-        <span className="text-emerald-500">Save</span>
-      </span>
-    </Link>
+    <header
+      className="relative z-20"
+      onKeyDown={event => { if (event.key === 'Escape') setOpen(false); }}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
+    >
+      <div className={`${CONTAINER} flex h-[76px] max-[359px]:px-3 items-center justify-between text-[15px] font-semibold sm:h-[88px]`}>
+        <Brand />
+        <nav aria-label="Main" className="hidden gap-7 font-medium min-[960px]:flex lg:gap-10">{links}</nav>
+        <div className="flex items-center gap-1 sm:gap-5">
+          <ThemeSelector />
+          <div className="whitespace-nowrap text-sm sm:text-[15px]">{accountAction}</div>
+          <Link to={user ? '/dashboard' : '/sign-up'} className={`${PRIMARY} hidden min-h-11 px-6 sm:inline-flex`}>
+            {user ? 'Dashboard' : 'Get started'}
+          </Link>
+          <button type="button" aria-label="Navigation menu" aria-expanded={open} aria-controls="mobile-links" onClick={event => { event.currentTarget.focus(); setOpen(!open); }} className="grid size-11 place-items-center min-[960px]:hidden">
+            <Icon path={open ? 'M5 5l14 14M5 19 19 5' : 'M3 6h18M3 12h18M3 18h18'} />
+          </button>
+        </div>
+      </div>
+      {open && (
+        <nav id="mobile-links" aria-label="Mobile" className="absolute inset-x-4 top-full rounded-2xl border border-line bg-card px-6 py-4 font-medium shadow-pop min-[960px]:hidden">
+          {links}
+        </nav>
+      )}
+    </header>
   );
 }
 
-function SignOutButton() {
-  const { signOut } = useAuth();
-  const navigate = useNavigate();
+function GetStarted() {
+  const { user } = useAuth();
   return (
-    <button
-      type="button"
-      onClick={async () => { await signOut(); navigate('/', { replace: true }); }}
-      className="rounded-lg border border-neutral-200 px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900"
-    >
-      Sign out
-    </button>
+    <Link to={user ? '/dashboard' : '/sign-up'} className={`${PRIMARY} min-h-[50px] px-4 text-sm sm:min-h-14 sm:px-7 sm:text-base`}>
+      {user ? 'Open dashboard' : 'Get started free'}
+      <Icon path="M4 12h16m-7-7 7 7-7 7" className="size-5" />
+    </Link>
   );
 }
 
 export function LandingPage() {
   const { user } = useAuth();
-  const signedIn = Boolean(user);
-
-  // Anchor the budgets showcase label to the current month so the marketing page
-  // never shows a stale period.
-  const now = new Date();
-  const monthYearLabel = now.toLocaleString('en-US', { month: 'long', year: 'numeric' });
-
   return (
-    <div className="min-h-screen bg-white text-neutral-900">
-      {/* Nav */}
-      <header className="sticky top-0 z-30 border-b border-neutral-200/70 bg-white/80 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Logo />
-          <nav className="hidden items-center gap-8 text-sm text-neutral-600 md:flex">
-            <a href="#how" className="hover:text-neutral-900">How it works</a>
-            <a href="#budgets" className="hover:text-neutral-900">Budgets</a>
-            <a href="#features" className="hover:text-neutral-900">Features</a>
-            <a href="#security" className="hover:text-neutral-900">Security</a>
-          </nav>
-          <div className="flex items-center gap-3">
-            <ThemeSelector />
-            {signedIn ? (
-              <>
-                <Link to="/dashboard" className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800">Dashboard</Link>
-                <SignOutButton />
-              </>
-            ) : (
-              <>
-                <Link to="/sign-in" className="rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:text-neutral-900">Sign in</Link>
-                <Link to="/sign-up" className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800">Get started</Link>
-              </>
+    <div className="min-h-screen bg-card text-ink">
+      <div className="relative isolate bg-page">
+        <div className="lake absolute inset-0 -z-10" aria-hidden="true" />
+        <SiteHeader />
+        <section className={`${CONTAINER} grid items-start gap-7 pb-36 pt-6 sm:pt-10 min-[960px]:min-h-[clamp(580px,46vw,678px)] min-[960px]:grid-cols-2 min-[960px]:gap-0 min-[960px]:pb-28 min-[960px]:pt-[clamp(44px,4.5vw,78px)]`}>
+          <div className="text-center min-[960px]:text-left">
+            <h1 className="text-[clamp(2.65rem,13vw,4.8rem)] font-semibold leading-[1.04] tracking-[-0.055em] min-[960px]:text-[clamp(4rem,6.2vw,5.5rem)]">
+              Your money,<br />
+              <em className="font-serif font-medium tracking-[-0.055em] text-money">made simple.</em>
+            </h1>
+            <p className="mx-auto mt-6 max-w-[28rem] text-balance leading-relaxed text-ink-2 sm:text-[19px] min-[960px]:mx-0">
+              Track your accounts, manage budgets and see where your money goes, all in one place.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:gap-6 min-[960px]:justify-start">
+              <GetStarted />
+              <a href="#how" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold hover:text-money sm:text-base">
+                <Icon path="M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM12 7.5v9m-4-4 4 4 4-4" />
+                How it works
+              </a>
+            </div>
+            {!user && (
+              <p className="mt-3 flex items-center justify-center gap-2 text-[13px] text-ink-2 min-[960px]:justify-start">
+                <Icon path="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8.5 12l2.5 2.5 5-5" className="size-[17px] text-money" />
+                No credit card required
+              </p>
             )}
           </div>
-        </div>
-      </header>
+          <BalancePreview />
+        </section>
+      </div>
 
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-x-0 -top-40 h-[28rem] bg-gradient-to-b from-emerald-100/70 via-white to-white blur-2xl dark:from-emerald-950/30" aria-hidden="true" />
-        <div className="relative mx-auto max-w-6xl px-6 pb-20 pt-16 md:pt-24">
-          <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-10">
-            {/* Left: copy */}
-            <div className="text-center lg:text-left">
-              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-700">
-                <span aria-hidden="true">✦</span> Take control of your finances
-              </span>
-              <h1 className="mx-auto mt-6 max-w-xl text-4xl font-semibold tracking-tight text-neutral-900 sm:text-5xl md:text-6xl lg:mx-0">
-                Save Smarter.
-                <span className="text-emerald-600"> Live Better.</span>
-              </h1>
-              <p className="mx-auto mt-6 max-w-xl text-lg text-neutral-600 lg:mx-0">
-                EntraSave is a private, secure tracker for your accounts, budgets and goals.
-                See exactly where your money goes — without spreadsheets.
-              </p>
-              <div className="mt-9 flex flex-col items-stretch justify-center gap-3 sm:flex-row lg:justify-start">
-                {signedIn ? (
-                  <Link to="/dashboard" className="w-full rounded-lg bg-emerald-600 px-6 py-3 text-center text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-md sm:w-auto">
-                    Go to your dashboard
-                  </Link>
-                ) : (
-                  <>
-                    <Link to="/sign-up" className="w-full rounded-lg bg-emerald-600 px-6 py-3 text-center text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-md sm:w-auto">
-                      Start tracking — free
-                    </Link>
-                    <a href="#how" className="w-full rounded-lg border border-neutral-300 px-6 py-3 text-center text-sm font-semibold text-neutral-700 transition hover:bg-neutral-50 sm:w-auto">
-                      See how it works
-                    </a>
-                  </>
-                )}
+      <main>
+        <section id="features" aria-label="Features" className={`${CONTAINER} grid gap-y-9 py-12 sm:grid-cols-2 sm:py-16 lg:grid-cols-4`}>
+          {FEATURES.map(({ title, description, icon }) => (
+            <div key={title} className="flex gap-4 sm:block sm:px-6 sm:even:border-l sm:even:border-line lg:border-l lg:border-line lg:px-9 lg:first:border-0 lg:first:pl-0 lg:last:pr-0">
+              <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-chart/10 text-money">
+                <Icon path={icon} className="size-6" />
               </div>
-              <p className="mt-4 text-xs text-neutral-400">No credit card required.</p>
-            </div>
-
-            {/* Right: a real screenshot of the EntraSave dashboard */}
-            <div className="relative mt-2 lg:mt-0">
-              <div className="pointer-events-none absolute -inset-x-6 -top-8 -z-10 h-full rounded-[2.5rem] bg-gradient-to-tr from-emerald-200/50 via-emerald-50/20 to-transparent blur-3xl" aria-hidden="true" />
-              <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xl shadow-neutral-400/20 ring-1 ring-black/5">
-                <div className="flex items-center gap-2 border-b border-neutral-200/80 bg-neutral-50 px-4 py-3">
-                  <span className="h-3 w-3 rounded-full bg-rose-400" aria-hidden="true" />
-                  <span className="h-3 w-3 rounded-full bg-amber-400" aria-hidden="true" />
-                  <span className="h-3 w-3 rounded-full bg-emerald-400" aria-hidden="true" />
-                  <span className="ml-3 hidden rounded-md bg-white px-3 py-1 text-xs font-medium text-neutral-400 ring-1 ring-neutral-200 sm:block">app.entrasave.com/dashboard</span>
-                </div>
-                <img
-                  src="/background.png"
-                  alt="The EntraSave dashboard: total balance, income, expenses and savings rate, a spending-overview donut chart and a monthly income-vs-expense chart"
-                  width={1049}
-                  height={861}
-                  loading="eager"
-                  className="block w-full"
-                />
+              <div>
+                <h2 className="text-xl font-bold tracking-[-0.035em] sm:mt-4">{title}</h2>
+                <p className="mt-1.5 max-w-[30ch] text-[15px] leading-relaxed text-ink-2">{description}</p>
               </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Trust strip */}
-      <section className="border-y border-neutral-200/70 bg-neutral-50/60">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-8 gap-y-3 px-6 py-5 text-xs font-medium text-neutral-500">
-          {['Multi-currency (AUD · USD · PHP +)', 'Monthly budgets & alerts', 'Per-user isolation', 'Light & dark mode', 'Works great on mobile'].map((item) => (
-            <span key={item} className="inline-flex items-center gap-2">
-              <span className="h-1 w-1 rounded-full bg-emerald-500" />
-              {item}
-            </span>
-          ))}
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section id="how" className="mx-auto max-w-6xl px-6 py-20">
-        <div className="mx-auto max-w-2xl text-center">
-          <span className="text-sm font-semibold text-emerald-600">How it works</span>
-          <h2 className="mt-3 text-3xl font-semibold tracking-tight">Set up in minutes, stay on top all year</h2>
-          <p className="mt-4 text-neutral-600">Three steps from spreadsheet chaos to a clear, private view of your money.</p>
-        </div>
-        <div className="mt-14 grid gap-6 md:grid-cols-3">
-          {steps.map((step, i) => (
-            <div key={step.title} className="relative rounded-2xl border border-neutral-200 bg-white p-6">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-sm font-bold text-white">{i + 1}</span>
-              <h3 className="mt-5 font-semibold">{step.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-neutral-600">{step.description}</p>
             </div>
           ))}
-        </div>
-      </section>
+        </section>
 
-      {/* Budgets by category showcase */}
-      <section id="budgets" className="border-t border-neutral-200/70 bg-neutral-50/60">
-        <div className="mx-auto max-w-6xl px-6 py-20">
-          <div className="grid items-center gap-12 lg:grid-cols-2">
-            {/* Visual */}
-            <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6">
-              <div className="mb-4 flex items-center justify-between">
-                <p className="text-sm font-semibold text-neutral-800">Budget by category</p>
-                <span className="text-xs text-neutral-400">{monthYearLabel}</span>
-              </div>
-              <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
-                <strong>Groceries is over budget.</strong> A$445.56 of A$400.00 used (111%).
-              </div>
-              <div className="mb-5 border-b border-neutral-100 pb-5">
-                <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
-                  <span className="font-semibold text-neutral-800">Total spending</span>
-                  <span className="shrink-0 font-semibold tabular-nums text-neutral-800">{formatAud(budgetTotal.spent)} <span className="font-medium text-neutral-400">/ {formatAud(budgetTotal.budget)}</span></span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-neutral-100">
-                    <div className={`h-full rounded-full ${budgetTotal.pct >= 100 ? 'bg-rose-500' : budgetTotal.pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${Math.min(budgetTotal.pct, 100)}%` }} />
-                  </div>
-                  <span className="shrink-0 text-[11px] font-semibold tabular-nums text-neutral-500">{budgetTotal.pct.toFixed(0)}%</span>
-                </div>
-              </div>
-              <div className="space-y-4">
-                {budgetRows.map((b) => {
-                  const bar = b.status === 'OVER' ? 'bg-rose-500' : b.status === 'NEAR' ? 'bg-amber-500' : 'bg-emerald-500';
-                  const badge =
-                    b.status === 'OVER'
-                      ? 'bg-rose-100 text-rose-700'
-                      : b.status === 'NEAR'
-                        ? 'bg-amber-100 text-amber-700'
-                        : 'bg-emerald-50 text-emerald-700';
-                  return (
-                    <div key={b.name}>
-                      <div className="mb-1.5 flex items-center justify-between text-sm">
-                        <span className="font-medium text-neutral-700">{b.name}</span>
-                        <span className="flex items-center gap-2 tabular-nums text-neutral-500">
-                          <span className="text-xs">{b.spent} / {b.budget}</span>
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge}`}>{b.pct}%</span>
-                        </span>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-neutral-100">
-                        <div className={`h-full rounded-full ${bar}`} style={{ width: `${Math.min(b.pct, 100)}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            {/* Copy */}
+        <section id="how" className="bg-page">
+          <div className={`${CONTAINER} grid items-center gap-12 py-16 lg:grid-cols-2 lg:gap-20 lg:py-24`}>
             <div>
-              <span className="text-sm font-semibold text-emerald-600">Budgets &amp; alerts</span>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight">A budget for every category</h2>
-              <p className="mt-4 text-neutral-600">
-                Set a monthly limit on any spending category and watch usage fill up as you go. EntraSave flags a category the moment it gets close — and again when it tips over — so nothing sneaks up on you.
-              </p>
-              <ul className="mt-6 space-y-3 text-sm text-neutral-700">
+              <p className="mb-4 text-sm font-bold text-money">How it works</p>
+              <h2 className={HEADING}>Plan your month</h2>
+              <ol className="mt-8 space-y-6">
                 {[
-                  'Set a monthly budget on any expense category',
-                  'Near-limit and over-budget alerts, right where you spend',
-                  'Live usage percentage at a glance',
-                  'Budgets carry forward to every new month',
-                ].map((point) => (
-                  <li key={point} className="flex items-start gap-3">
-                    <svg viewBox="0 0 24 24" fill="none" className="mt-0.5 h-5 w-5 flex-none text-emerald-600" aria-hidden="true">
-                      <path d="m5 13 4 4L19 7" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    <span>{point}</span>
+                  ['Add your accounts', 'Give each account a name, a starting balance and a currency.'],
+                  ['Record your spending', 'Log transactions as you go. Use categories that fit your day-to-day life.'],
+                  ['Check your limits', 'Set a budget for each category and see how much you have left as the month goes on.'],
+                ].map(([title, body], i) => (
+                  <li key={title} className="flex gap-4">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full border border-money/25 text-sm font-semibold text-money">{i + 1}</span>
+                    <div>
+                      <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
+                      <p className="mt-1 leading-relaxed text-ink-2">{body}</p>
+                    </div>
                   </li>
                 ))}
-              </ul>
+              </ol>
             </div>
+            <BudgetExample />
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Features */}
-      <section id="features" className="border-t border-neutral-200/70 bg-neutral-50/60">
-        <div className="mx-auto max-w-6xl px-6 py-20">
-          <div className="mx-auto max-w-2xl text-center">
-            <span className="text-sm font-semibold text-emerald-600">Features</span>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight">Everything you need, nothing you don&apos;t</h2>
-            <p className="mt-4 text-neutral-600">Purpose-built for personal finance — fast, focused and yours alone.</p>
+        <section id="security" className={`${CONTAINER} grid gap-10 py-16 lg:grid-cols-2 lg:gap-20 lg:py-24`}>
+          <div>
+            <Icon path="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8.5 12l2.5 2.5 5-5" className="mb-5 size-10 text-money" />
+            <h2 className={HEADING}>Privacy and security</h2>
+            <p className="mt-5 max-w-md leading-relaxed text-ink-2">
+              Your accounts and transactions are private to your login. Sign in with email, Google or Facebook and start tracking without connecting your bank.
+            </p>
+            <Link to="/privacy" className="mt-4 inline-flex min-h-11 items-center gap-2 font-semibold text-money hover:underline">
+              Read our privacy policy <Icon path="M4 12h16m-7-7 7 7-7 7" className="size-5" />
+            </Link>
           </div>
-          <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {features.map((feature) => (
-              <div key={feature.title} className="group rounded-2xl border border-neutral-200 bg-white p-6 transition hover:-translate-y-1 hover:border-emerald-200 hover:shadow-md">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition group-hover:scale-105">
-                  <FeatureIcon>{feature.icon}</FeatureIcon>
-                </div>
-                <h3 className="mt-5 font-semibold">{feature.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-neutral-600">{feature.description}</p>
-              </div>
+          <div id="faq" className="scroll-mt-10">
+            <h2 className="mb-4 text-2xl font-semibold tracking-tight">Frequently asked questions</h2>
+            {QUESTIONS.map(([question, answer]) => (
+              <details key={question} className="group border-b border-line">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-5 py-5 font-semibold [&::-webkit-details-marker]:hidden">
+                  {question}
+                  <Icon path="M4 12h16M12 4v16" className="size-5 shrink-0 text-money group-open:rotate-45" />
+                </summary>
+                <p className="pb-5 leading-relaxed text-ink-2">{answer}</p>
+              </details>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Security */}
-      <section id="security" className="mx-auto max-w-6xl px-6 py-20">
-        <div className="grid items-center gap-12 lg:grid-cols-2">
-          <div>
-            <span className="text-sm font-semibold text-emerald-600">Security first</span>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight">Your data, locked down by default</h2>
-            <p className="mt-4 text-neutral-600">
-              Built on a security-first architecture: every record is isolated to its owner, encrypted in transit and at rest, and every change is recorded in a tamper-resistant audit log.
-            </p>
-            <ul className="mt-6 space-y-3 text-sm text-neutral-700">
-              {[
-                'Per-user data isolation — you only ever see your own data',
-                'Secure self-managed sessions with direct Google and Facebook sign-in options',
-                'Full audit trail of every create, update and delete',
-                'Financial values never written to application logs',
-              ].map((point) => (
-                <li key={point} className="flex items-start gap-3">
-                  <svg viewBox="0 0 24 24" fill="none" className="mt-0.5 h-5 w-5 flex-none text-emerald-600" aria-hidden="true">
-                    <path d="m5 13 4 4L19 7" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  <span>{point}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="rounded-2xl border border-neutral-200 bg-gradient-to-br from-slate-900 to-slate-700 p-8 text-white">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10">
-                <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6" aria-hidden="true">
-                  <path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round" />
-                </svg>
-              </span>
-              <p className="font-semibold">Designed to OWASP best practices</p>
-            </div>
-            <p className="mt-4 text-sm leading-relaxed text-neutral-300">
-              Server-side authorization on every action, validated input end-to-end, and protection against the most common web vulnerabilities — so you can focus on your money, not the plumbing.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="border-t border-neutral-200/70 bg-neutral-50/60">
-        <div className="mx-auto max-w-4xl px-6 py-20 text-center">
-          <h2 className="text-3xl font-semibold tracking-tight">Start understanding your money today</h2>
-          <p className="mx-auto mt-4 max-w-xl text-neutral-600">It takes a minute to set up your first account. Your data stays private — always.</p>
-          <div className="mt-8 flex justify-center">
-            {signedIn ? (
-              <Link to="/dashboard" className="rounded-lg bg-emerald-600 px-7 py-3 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-md">
-                Open your dashboard
-              </Link>
-            ) : (
-              <Link to="/sign-up" className="rounded-lg bg-emerald-600 px-7 py-3 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-md">
-                Create your free account
-              </Link>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="border-t border-neutral-200/70">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <Logo />
-            <p className="mt-3 text-sm text-neutral-500">Save Smarter. Live Better.</p>
-          </div>
-          <nav className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-neutral-500">
-            <a href="#how" className="hover:text-neutral-900">How it works</a>
-            <a href="#budgets" className="hover:text-neutral-900">Budgets</a>
-            <a href="#features" className="hover:text-neutral-900">Features</a>
-            <a href="#security" className="hover:text-neutral-900">Security</a>
-            <Link to="/privacy" className="hover:text-neutral-900">Privacy</Link>
-            <Link to="/terms" className="hover:text-neutral-900">Terms</Link>
-            <Link to="/cookies" className="hover:text-neutral-900">Cookies</Link>
-            <Link to="/data-deletion" className="hover:text-neutral-900">Data deletion</Link>
-          </nav>
-        </div>
-        <div className="border-t border-neutral-200/70">
-          <p className="mx-auto max-w-6xl px-6 py-5 text-xs text-neutral-400">
-            &copy; {new Date().getFullYear()} EntraSave. All rights reserved.
-          </p>
-        </div>
+        <section className="bg-soft py-16 text-center">
+          <h2 className={`${HEADING} mb-7 px-5`}>See where your money goes.</h2>
+          <GetStarted />
+        </section>
+      </main>
+      <footer className={`${CONTAINER} flex flex-wrap items-center justify-between gap-5 py-9`}>
+        <Brand />
+        <nav aria-label="Legal" className="flex flex-wrap gap-x-5 text-sm text-ink-2">
+          {[['privacy', 'Privacy'], ['terms', 'Terms'], ['cookies', 'Cookies'], ['data-deletion', 'Data deletion']].map(([to, label]) => (
+            <Link key={to} to={'/' + to} className="inline-flex min-h-11 items-center hover:text-money">{label}</Link>
+          ))}
+        </nav>
+        <p className="text-sm text-muted">© {new Date().getFullYear()} EntraSave</p>
       </footer>
     </div>
+  );
+}
+
+function BudgetExample() {
+  return (
+    <figure id="budgets" className="rounded-3xl border border-line bg-card p-6 shadow-panel sm:p-9">
+      <figcaption className="text-xl font-semibold tracking-tight">Example monthly budget</figcaption>
+      <p className="mt-4 text-sm text-muted"><strong className="text-3xl font-semibold tracking-tight text-ink">$2,720</strong> of $4,000 spent</p>
+      <ul className="mt-7 space-y-6 border-t border-line pt-6">
+        {[
+          { name: 'Housing', amount: '$1,600 / $2,400', used: 67 },
+          { name: 'Groceries', amount: '$680 / $800', used: 85 },
+          { name: 'Transport', amount: '$260 / $400', used: 65 },
+          { name: 'Dining out', amount: '$180 / $400', used: 45 },
+        ].map(({ name, amount, used }) => (
+          <li key={name}>
+            <div className="mb-2 flex flex-wrap justify-between gap-1 text-sm font-semibold">
+              {name}<span className="font-medium text-ink-2 tnum">{amount}</span>
+            </div>
+            <div className="rounded-full bg-soft">
+              <div className={`h-2 rounded-full ${used >= 80 ? 'bg-warn' : 'bg-chart'}`} style={{ width: used + '%' }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-6 rounded-xl bg-warn/10 px-4 py-3 text-sm">You’ve used 85% of your grocery budget. <strong>$120 left.</strong></p>
+    </figure>
   );
 }

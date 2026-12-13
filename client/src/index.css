@@ -7,14 +7,17 @@
    soft and page in both themes. */
 :root {
   color-scheme: light;
-  --c-page: 248 248 246;
+  --c-page: 246 248 245;
   --c-card: 255 255 255;
-  --c-soft: 242 242 240;
-  --c-ink: 23 23 26;
-  --c-ink-2: 72 72 77;
-  --c-muted: 102 102 109;
-  --c-line: 0 0 0;
-  --c-money: 4 120 87;
+  --c-soft: 236 242 238;
+  --c-ink: 16 43 36;
+  --c-ink-2: 60 80 73;
+  --c-muted: 92 109 103;
+  --c-line: 7 48 34;
+  --c-forest: 6 76 57;
+  --c-on-forest: 255 255 255;
+  --c-chart: 5 162 110;
+  --c-money: 1 119 81;
   --c-on-money: 255 255 255;
   --c-up: 4 120 87;
   --c-down: 210 63 69;
@@ -24,12 +27,15 @@
 
 :root.dark {
   color-scheme: dark;
-  --c-page: 15 15 17;
-  --c-card: 24 24 27;
-  --c-soft: 34 34 38;
-  --c-ink: 243 243 245;
-  --c-ink-2: 196 196 202;
-  --c-muted: 150 150 160;
+  --c-page: 12 23 22;
+  --c-card: 21 35 33;
+  --c-soft: 33 49 46;
+  --c-ink: 241 248 245;
+  --c-ink-2: 201 218 211;
+  --c-muted: 161 181 174;
+  --c-forest: 136 234 196;
+  --c-on-forest: 8 39 31;
+  --c-chart: 76 215 161;
   --c-line: 255 255 255;
   --c-money: 52 196 139;
   --c-on-money: 6 40 27;
@@ -44,8 +50,30 @@
 }
 
 body {
-  @apply bg-neutral-50 text-neutral-900 antialiased;
+  @apply bg-page text-ink antialiased;
   overflow-x: hidden;
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--c-money));
+  outline-offset: 3px;
+}
+
+/* Leave the lake visible below the preview on narrow screens. */
+.lake {
+  background: url('/lake.webp') center bottom / 100% 100% no-repeat;
+}
+
+.dark .lake {
+  filter: saturate(.8) brightness(.65);
+  mask-image: linear-gradient(to bottom, transparent, rgb(0 0 0 / .08) 54%, black 95%);
+}
+
+@media (max-width: 959px) {
+  .lake {
+    background-size: auto 100%;
+    background-position: 36% bottom;
+  }
 }
 
 /* iOS Safari zooms the page when a focused form control renders below 16px. */
@@ -83,26 +111,26 @@ body {
 /* ---- Surfaces ---- */
 .dark body,
 .dark .bg-neutral-50 {
-  background-color: rgb(15 15 17) !important; /* app background */
+  background-color: rgb(var(--c-page)) !important;
 }
 
 .dark .bg-white,
 .dark .bg-white\/80,
 .dark .bg-white\/90,
 .dark .bg-white\/95 {
-  background-color: rgb(24 24 27) !important; /* cards */
+  background-color: rgb(var(--c-card)) !important;
 }
 
 .dark .bg-neutral-50\/50,
 .dark .bg-neutral-50\/60,
 .dark .bg-neutral-50\/70,
 .dark .bg-neutral-50\/80 {
-  background-color: rgb(32 32 35) !important; /* tinted sections */
+  background-color: rgb(var(--c-soft)) !important;
 }
 
 .dark .bg-neutral-100,
 .dark .bg-neutral-900 {
-  background-color: rgb(39 39 42) !important; /* elevated chips / neutral buttons / tooltips */
+  background-color: rgb(var(--c-soft)) !important;
 }
 
 .dark .hover\:bg-neutral-50:hover,
@@ -127,7 +155,7 @@ body {
 .dark .border-neutral-200\/70,
 .dark .border-neutral-200\/80,
 .dark .border-neutral-300 {
-  border-color: rgb(40 40 44) !important;
+  border-color: rgb(var(--c-line) / .1) !important;
 }
 
 .dark .border-neutral-700 {
@@ -228,9 +256,9 @@ body {
 .dark input,
 .dark select,
 .dark textarea {
-  background-color: rgb(28 28 31);
-  color: rgb(244 244 245);
-  border-color: rgb(48 48 52);
+  background-color: rgb(var(--c-card));
+  color: rgb(var(--c-ink));
+  border-color: rgb(var(--c-line) / .15);
 }
 .dark input::placeholder,
 .dark textarea::placeholder {
