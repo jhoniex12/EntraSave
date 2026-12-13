@@ -1,317 +1,155 @@
-import { useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { LegalList, LegalPage, LegalSection } from '@/components/legal-page';
+import { InlineLink, LegalList, LegalPage, LegalSection, MailLink } from '@/components/legal-page';
 
 export function TermsPage() {
-  useEffect(() => {
-    document.title = 'Terms of Service | EntraSave';
-  }, []);
-
   return (
     <LegalPage
+      path="/terms"
       title="Terms of Service"
-      summary="By creating an account or using EntraSave, you agree to these Terms of Service. Last updated: July 1, 2026."
+      summary="These terms are the agreement between you and EntraSave when you create an account or use the service. Please read them together with our Privacy Policy."
     >
-      <LegalSection title="1. Acceptance of Terms">
+      <LegalSection title="1. Agreeing to these terms">
         <p>
-          These Terms of Service govern your use of EntraSave. By creating an account,
-          accessing, or using the service, you agree to these terms. If you do not
-          agree, you should not use EntraSave.
+          By creating an account or using EntraSave, you agree to these terms and to the{' '}
+          <InlineLink to="/privacy">Privacy Policy</InlineLink>. If you do not agree, do not use EntraSave.
         </p>
       </LegalSection>
 
-      <LegalSection title="2. Description of the Service">
-        <p>
-          EntraSave is a personal finance tracking platform that helps users record,
-          organize, and review financial information.
-        </p>
-
+      <LegalSection title="2. What EntraSave is">
+        <p>EntraSave is a personal finance tracker. It lets you:</p>
         <LegalList>
-          <li>Income tracking</li>
-          <li>Expense tracking</li>
-          <li>Budget management</li>
-          <li>Savings tracking</li>
-          <li>Financial goals</li>
-          <li>Reports, charts, and summaries</li>
-          <li>Account and category management</li>
+          <li>keep accounts with opening balances, each in its own currency;</li>
+          <li>record income, expenses and transfers between your accounts;</li>
+          <li>organise transactions into income and expense categories;</li>
+          <li>set monthly budgets per category and see when you are near or over them;</li>
+          <li>view monthly and yearly summaries, with totals estimated in a base currency you choose; and</li>
+          <li>store website logins in a password vault encrypted in your browser and unlocked with a PIN.</li>
         </LegalList>
-
         <p>
-          EntraSave is not a bank, financial institution, accountant, tax adviser,
-          investment adviser, or financial adviser.
+          EntraSave does not connect to your bank and does not move money. It is not a bank, payment service, accountant
+          or financial, tax, investment or legal adviser.
         </p>
       </LegalSection>
 
-      <LegalSection title="3. Eligibility">
-        <p>
-          You must be at least 18 years old or the legal age in your country to use
-          EntraSave.
-        </p>
+      <LegalSection title="3. Who can use EntraSave">
+        <p>You must be at least 18 years old and able to enter into a binding agreement. You may use EntraSave only for your own personal, lawful purposes.</p>
+      </LegalSection>
 
-        <p>By using the service, you confirm that:</p>
-
+      <LegalSection title="4. Your account">
         <LegalList>
-          <li>You are legally allowed to use the service.</li>
-          <li>The information you provide is accurate.</li>
-          <li>You will use the service only for lawful purposes.</li>
+          <li>You can sign up with email and a password, or with Google or Facebook.</li>
+          <li>Give accurate information and keep your password, PIN and sign-in accounts secure.</li>
+          <li>You are responsible for activity in your account. Tell us straight away at <MailLink subject="Unauthorised account access" /> if you think someone else has accessed it.</li>
         </LegalList>
       </LegalSection>
 
-      <LegalSection title="4. User Accounts">
+      <LegalSection title="5. Your data">
         <p>
-          To use EntraSave, you may create an account or sign in using supported
-          authentication providers such as Google.
+          You own the information you enter. You allow us to store, process, back up and display it only to provide and
+          protect EntraSave for you, as described in the Privacy Policy.
         </p>
+        <p>
+          You are responsible for the accuracy of what you enter. Balances, budgets and summaries are calculated from your
+          entries, and currency conversions are estimates based on published reference rates. They are not suitable for
+          tax, accounting or legal purposes without your own checks. Keep your own copies of records that matter to you.
+        </p>
+      </LegalSection>
 
-        <p>You are responsible for:</p>
+      <LegalSection title="6. Password vault">
+        <p>
+          Vault entries are encrypted in your browser and unlocked with your PIN. If you forget your PIN, we cannot recover
+          your entries. Resetting the vault permanently deletes them. Repeated wrong PINs lock the vault for increasing
+          periods of time.
+        </p>
+      </LegalSection>
 
+      <LegalSection title="7. No financial advice">
+        <p>
+          Nothing in EntraSave is financial, investment, tax, accounting or legal advice. Consider getting professional
+          advice before making important financial decisions.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="8. Acceptable use">
+        <p>You must not:</p>
         <LegalList>
-          <li>Keeping your login credentials secure.</li>
-          <li>Maintaining accurate account information.</li>
-          <li>All activity performed using your account.</li>
-          <li>Reporting unauthorized access immediately.</li>
+          <li>use EntraSave for anything illegal, fraudulent or harmful;</li>
+          <li>try to access another person&apos;s account or data;</li>
+          <li>upload malicious code or interfere with the security or operation of the service;</li>
+          <li>probe, scan or overload the service, or use automated tools to access it in a way that harms it; or</li>
+          <li>copy, resell or reverse engineer the service, except where the law allows it.</li>
         </LegalList>
       </LegalSection>
 
-      <LegalSection title="5. Your Financial Data">
+      <LegalSection title="9. Price">
         <p>
-          You may enter financial information including income, expenses, savings,
-          budgets, goals, notes, categories, and transaction records.
-        </p>
-
-        <p>
-          You remain responsible for the accuracy of the information you enter.
-          EntraSave does not guarantee that reports, summaries, or calculations are
-          suitable for tax, accounting, investment, or legal purposes.
+          EntraSave is currently free. If we introduce paid features, we will show the price and terms before you are
+          charged, and you will not be charged unless you choose to sign up for them.
         </p>
       </LegalSection>
 
-      <LegalSection title="6. No Financial Advice">
+      <LegalSection title="10. Availability and changes">
         <p>
-          EntraSave does not provide financial, investment, tax, accounting, or legal
-          advice.
-        </p>
-
-        <p>
-          Reports, charts, calculations, and summaries are provided for informational
-          and organizational purposes only.
-        </p>
-
-        <p>
-          You should consult qualified professionals before making important financial,
-          investment, tax, or legal decisions.
+          We work to keep EntraSave available and secure, but we do not promise it will always be available or error-free.
+          It may be interrupted for maintenance, updates, outages or problems with services we rely on. We may change or
+          remove features. If we decide to shut EntraSave down, we will give you at least 30 days&apos; notice so you can
+          copy your information.
         </p>
       </LegalSection>
 
-      <LegalSection title="7. Acceptable Use">
-        <p>You agree not to:</p>
-
-        <LegalList>
-          <li>Use EntraSave for illegal or harmful activities.</li>
-          <li>Access another user's account or information.</li>
-          <li>Upload malicious code, viruses, or harmful software.</li>
-          <li>Interfere with the security or operation of the service.</li>
-          <li>Reverse engineer or misuse the platform.</li>
-          <li>Use automated tools to abuse the system.</li>
-          <li>Provide false or misleading information.</li>
-        </LegalList>
-
-        <p>Violation of these terms may result in account suspension or termination.</p>
-      </LegalSection>
-
-      <LegalSection title="8. Privacy and Data Protection">
+      <LegalSection title="11. Ending your account">
         <p>
-          Your use of EntraSave is also governed by our{' '}
-          <Link
-            to="/privacy"
-            className="font-medium text-emerald-700 underline"
-          >
-            Privacy Policy
-          </Link>
-          .
+          You can stop using EntraSave at any time and ask us to delete your account. See the{' '}
+          <InlineLink to="/data-deletion">data deletion instructions</InlineLink>.
         </p>
-
         <p>
-          The Privacy Policy explains how we collect, use, protect, and process your
-          information.
+          We may suspend or close an account if it breaks these terms, puts the service or other users at risk, or if the
+          law requires it. Where it is reasonable and lawful, we will tell you why first.
         </p>
       </LegalSection>
 
-      <LegalSection title="9. Third-Party Services">
-        <p>EntraSave may rely on third-party services including:</p>
+      <LegalSection title="12. Our intellectual property">
+        <p>The EntraSave name, logo, software and design belong to EntraSave and its licensors. These terms do not give you any rights to them beyond using the service.</p>
+      </LegalSection>
 
-        <LegalList>
-          <li>Authentication providers</li>
-          <li>Cloud hosting providers</li>
-          <li>Email providers</li>
-          <li>Analytics providers</li>
-          <li>Payment processors</li>
-        </LegalList>
-
+      <LegalSection title="13. Disclaimer">
         <p>
-          These services operate under their own terms and privacy policies.
+          EntraSave is provided &quot;as is&quot; and &quot;as available&quot;. To the extent the law allows, we do not
+          guarantee that it will meet your needs, that calculations or exchange-rate estimates will always be accurate, or
+          that data will never be lost.
         </p>
       </LegalSection>
 
-      <LegalSection title="10. Payments and Subscriptions">
+      <LegalSection title="14. Limitation of liability">
         <p>
-          EntraSave may offer free and paid features. If paid plans become available,
-          you agree to pay applicable fees.
+          To the extent the law allows, EntraSave is not liable for indirect or consequential losses, or for lost profits,
+          savings or data, arising from your use of the service. Our total liability to you for any claim is limited to the
+          greater of the amount you paid us in the 12 months before the claim and ₱5,000.
         </p>
-
-        <LegalList>
-          <li>Fees may be charged in advance.</li>
-          <li>Payments may be non-refundable unless required by law.</li>
-          <li>Subscriptions may automatically renew.</li>
-          <li>You are responsible for cancelling subscriptions if desired.</li>
-        </LegalList>
-      </LegalSection>
-
-      <LegalSection title="11. Service Availability">
         <p>
-          We aim to keep EntraSave available and reliable, but we do not guarantee
-          uninterrupted service.
-        </p>
-
-        <p>Service interruptions may occur because of:</p>
-
-        <LegalList>
-          <li>Maintenance</li>
-          <li>Software updates</li>
-          <li>Server outages</li>
-          <li>Internet issues</li>
-          <li>Security incidents</li>
-          <li>Third-party service failures</li>
-        </LegalList>
-      </LegalSection>
-
-      <LegalSection title="12. Data Backup">
-        <p>
-          While backups may be maintained for recovery purposes, users should keep
-          their own copies of important financial records.
-        </p>
-
-        <p>
-          EntraSave is not responsible for data loss unless required by law.
+          Nothing in these terms limits liability for fraud, gross negligence or wilful misconduct, or any right you have
+          under the Consumer Act of the Philippines or other law that cannot be excluded by agreement.
         </p>
       </LegalSection>
 
-      <LegalSection title="13. Account Suspension and Termination">
-        <p>You may stop using EntraSave at any time.</p>
-
-        <p>We may suspend or terminate accounts if:</p>
-
-        <LegalList>
-          <li>You violate these Terms.</li>
-          <li>You misuse the service.</li>
-          <li>Your activity creates security or legal risks.</li>
-          <li>We are required to do so by law.</li>
-          <li>The service is discontinued.</li>
-        </LegalList>
-
+      <LegalSection title="15. Indemnity">
         <p>
-          Account deletion requests may be made through the{' '}
-          <Link
-            to="/data-deletion"
-            className="font-medium text-emerald-700 underline"
-          >
-            Data Deletion Instructions
-          </Link>
-          .
+          If you break these terms or the law while using EntraSave and that causes a claim against us, you agree to cover
+          our reasonable losses and costs from that claim.
         </p>
       </LegalSection>
 
-      <LegalSection title="14. Intellectual Property">
+      <LegalSection title="16. Changes to these terms">
         <p>
-          EntraSave, including its software, branding, design, logos, and features,
-          remains the property of EntraSave and its licensors.
-        </p>
-
-        <p>
-          You may not copy, distribute, modify, or reverse engineer the service
-          without permission.
+          We may update these terms. We will change the date at the top of this page and, for material changes, tell you in
+          the app before they take effect. If you keep using EntraSave after that, the new terms apply.
         </p>
       </LegalSection>
 
-      <LegalSection title="15. User Content">
+      <LegalSection title="17. Governing law and disputes">
         <p>
-          You retain ownership of the financial information you enter into EntraSave.
-        </p>
-
-        <p>
-          You grant us permission to store, process, back up, and display your data
-          only as necessary to provide and maintain the service.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="16. Disclaimers">
-        <p>
-          EntraSave is provided on an &quot;as is&quot; and &quot;as available&quot;
-          basis.
-        </p>
-
-        <p>We do not guarantee that:</p>
-
-        <LegalList>
-          <li>The service will always be available.</li>
-          <li>The service will always be error-free.</li>
-          <li>Reports and calculations will always be accurate.</li>
-          <li>The service will meet all user requirements.</li>
-          <li>Data will never be lost.</li>
-        </LegalList>
-      </LegalSection>
-
-      <LegalSection title="17. Limitation of Liability">
-        <p>
-          To the maximum extent permitted by law, EntraSave will not be liable for:
-        </p>
-
-        <LegalList>
-          <li>Lost profits.</li>
-          <li>Lost savings.</li>
-          <li>Lost data.</li>
-          <li>Financial losses.</li>
-          <li>Business interruption.</li>
-          <li>Indirect or consequential damages.</li>
-        </LegalList>
-
-        <p>
-          Our total liability shall not exceed the amount you paid to EntraSave during
-          the previous 12 months, or AUD $100, whichever is greater.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="18. Indemnification">
-        <p>
-          You agree to indemnify and hold EntraSave harmless against claims,
-          liabilities, damages, and expenses resulting from your use of the service or
-          violation of these Terms.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="19. Changes to the Terms">
-        <p>
-          We may update these Terms from time to time. Material changes may be
-          communicated through the website, email, or application notifications.
-        </p>
-
-        <p>
-          Continued use of EntraSave after changes are published means you accept the
-          revised Terms.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="20. Governing Law">
-        <p>
-          These Terms are governed by the laws of Victoria, Australia, subject to any
-          applicable consumer protection laws.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="Contact">
-        <p>
-          Questions regarding these Terms may be sent to your support email address or
-          through your official support channels.
+          These terms are governed by the laws of the Republic of the Philippines. Please contact us first so we can try to
+          resolve any problem informally. If we cannot, disputes will be decided by the courts of the Philippines, without
+          affecting any mandatory consumer rights you have where you live.
         </p>
       </LegalSection>
     </LegalPage>

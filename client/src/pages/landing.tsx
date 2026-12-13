@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
 import { Brand } from '@/components/brand';
 import { ThemeSelector } from '@/components/theme-selector';
+import { usePageMeta } from '@/lib/seo';
 import { BalancePreview } from './balance-preview';
 
 const NAV = [
@@ -35,12 +36,16 @@ const FEATURES = [
   },
 ];
 
-const QUESTIONS = [
+/** Also published as FAQPage structured data (src/prerender-entry.tsx), so keep answers factual. */
+export const LANDING_FAQ = [
+  ['Is EntraSave free?', 'Yes. EntraSave is free to use and you don’t need a credit card to sign up. If paid features are ever added, you’ll be told the price before anything is charged.'],
   ['Do I need to link my bank?', 'No. Add each account with a starting balance, then enter income, expenses and transfers yourself. You never need to enter your bank login.'],
   ['Can I use EntraSave on my phone?', 'Yes. Sign in from your phone’s browser to check balances or add a transaction. You can use the same account on your computer.'],
-  ['How do currency conversions work?', 'Choose a base currency in Settings. EntraSave uses reference exchange rates to estimate totals across accounts. Individual transactions stay in their original currency.'],
-  ['What happens when I reach a budget limit?', 'EntraSave highlights categories that are close to or over their limits. You can open a category to review the transactions behind the total.'],
-];
+  ['How do currency conversions work?', 'Each account keeps its own currency. Choose a base currency in Settings and EntraSave estimates totals across accounts using European Central Bank reference rates. Individual transactions stay in their original currency.'],
+  ['What happens when I reach a budget limit?', 'EntraSave highlights categories that are close to or over their monthly limits. You can open a category to review the transactions behind the total.'],
+  ['Who can see my financial data?', 'Only you. Your records are private to your account, stored on servers in Singapore and never sold. EntraSave shows no ads and uses no analytics or advertising cookies.'],
+  ['What is the password vault?', 'A private place to keep website logins. Entries are encrypted in your browser before they are saved and unlock with a 6-digit PIN. Repeated wrong PINs lock the vault for a while.'],
+] as const;
 
 const CONTAINER = 'mx-auto w-full max-w-[1256px] px-5 sm:px-10';
 const PRIMARY = 'inline-flex items-center justify-center gap-3 rounded-full bg-forest font-semibold text-on-forest shadow-panel transition hover:bg-forest/90 motion-safe:hover:-translate-y-0.5';
@@ -105,6 +110,7 @@ function GetStarted() {
 
 export function LandingPage() {
   const { user } = useAuth();
+  usePageMeta('/');
   return (
     <div className="min-h-screen bg-card text-ink">
       <div className="relative isolate bg-page">
@@ -190,7 +196,7 @@ export function LandingPage() {
           </div>
           <div id="faq" className="scroll-mt-10">
             <h2 className="mb-4 text-2xl font-semibold tracking-tight">Frequently asked questions</h2>
-            {QUESTIONS.map(([question, answer]) => (
+            {LANDING_FAQ.map(([question, answer]) => (
               <details key={question} className="group border-b border-line">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-5 py-5 font-semibold [&::-webkit-details-marker]:hidden">
                   {question}

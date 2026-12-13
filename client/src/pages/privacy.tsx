@@ -1,203 +1,157 @@
-import { useEffect } from 'react';
-import { LegalList, LegalPage, LegalSection } from '@/components/legal-page';
+import { InlineLink, LegalList, LegalPage, LegalSection, LegalSubheading, MailLink } from '@/components/legal-page';
 
 export function PrivacyPage() {
-  useEffect(() => {
-    document.title = 'Privacy Policy | EntraSave';
-  }, []);
-
   return (
     <LegalPage
+      path="/privacy"
       title="Privacy Policy"
-      summary="Last updated: July 1, 2026"
+      summary="This policy explains what personal information EntraSave collects, why, who it is shared with, how long it is kept and the rights you have under the Philippine Data Privacy Act of 2012 (Republic Act No. 10173)."
     >
-      <LegalSection title="Overview">
+      <LegalSection title="Who we are">
         <p>
-          EntraSave (&quot;we&quot;, &quot;us&quot;, &quot;our&quot;) operates the EntraSave website and services.
-          This Privacy Policy explains how we collect, use, store, and protect your information when you use our
-          personal finance tracking platform.
+          EntraSave (&quot;EntraSave&quot;, &quot;we&quot;, &quot;us&quot;) is a personal finance tracker available at
+          entrasave.com. EntraSave is operated from the Philippines and is the personal information controller for the
+          information described in this policy.
+        </p>
+        <p>
+          For any privacy question or request, including requests to our data protection officer, email <MailLink subject="Privacy request" />.
         </p>
       </LegalSection>
 
-      <LegalSection title="Information We Collect">
-        <h3>Account Information</h3>
-        <p>When you create an account or sign in using Google or email authentication, we may collect:</p>
+      <LegalSection title="Information we collect">
+        <LegalSubheading>Account information you give us</LegalSubheading>
         <LegalList>
-          <li>Name</li>
-          <li>Email address</li>
-          <li>Profile picture, if provided by your authentication provider</li>
-          <li>Authentication identifiers</li>
+          <li>Email address and, if you add one, a display name.</li>
+          <li>Your password, if you sign up with email. We store only a one-way hash of it, never the password itself.</li>
+          <li>Your preferences, such as your base currency.</li>
         </LegalList>
-        <p>This information is used to create and manage your account.</p>
 
-        <h3>Financial Information</h3>
-        <p>When you use EntraSave, you may voluntarily provide:</p>
-        <LegalList>
-          <li>Income records</li>
-          <li>Expenses and spending categories</li>
-          <li>Savings information</li>
-          <li>Budget data</li>
-          <li>Financial goals</li>
-          <li>Transaction descriptions and notes</li>
-          <li>Custom financial categories and tags</li>
-        </LegalList>
-        <p>This information is used solely to provide personal finance tracking and reporting features.</p>
-
-        <h3>Device and Usage Information</h3>
-        <p>We may automatically collect:</p>
-        <LegalList>
-          <li>Browser type and version</li>
-          <li>Device information</li>
-          <li>Operating system</li>
-          <li>IP address</li>
-          <li>Date and time of access</li>
-          <li>Application logs and error reports</li>
-          <li>Session information</li>
-        </LegalList>
-        <p>This information helps us maintain service reliability, security, and performance.</p>
-
-        <h3>Authentication Information</h3>
-        <p>If you sign in using Google, we only access the information necessary to authenticate your account, such as:</p>
-        <LegalList>
-          <li>Email address</li>
-          <li>Name</li>
-          <li>Profile image</li>
-        </LegalList>
+        <LegalSubheading>Information from Google or Facebook</LegalSubheading>
         <p>
-          We do not access your Google Drive, Gmail, contacts, or other Google account data unless you explicitly
-          authorize additional permissions.
+          If you choose to sign in with Google or Facebook, we receive your account identifier with that provider, your
+          email address, your name and a link to your profile picture. We ask only for basic sign-in permissions
+          (Google: <em>openid, email, profile</em>; Facebook: <em>email, public_profile</em>). We cannot see your Gmail,
+          Google Drive, contacts, posts, friends or any other data in those accounts.
+        </p>
+
+        <LegalSubheading>Financial records you enter</LegalSubheading>
+        <p>EntraSave does not connect to banks. It only holds what you type in:</p>
+        <LegalList>
+          <li>Accounts: name, type, currency, opening balance and whether the account is archived.</li>
+          <li>Transactions and transfers: amount, currency, date, account, category, description and notes.</li>
+          <li>Categories, monthly budgets and any starting balances you set for a month.</li>
+        </LegalList>
+
+        <LegalSubheading>Password vault</LegalSubheading>
+        <p>
+          If you use the password vault, each entry is encrypted in your browser before it is sent to us, so we store
+          only encrypted data. To check your 6-digit PIN without storing it, we keep a protected verifier and a count of
+          wrong attempts so we can lock the vault after repeated failures.
+        </p>
+
+        <LegalSubheading>Security and technical information</LegalSubheading>
+        <p>
+          When you use EntraSave, our servers record your IP address, browser and device type (user agent), and the time
+          and type of security-relevant actions, such as sign-ins, sign-outs and account changes. We use this to keep
+          accounts secure, limit abuse and investigate problems. These records never contain your password or the amounts
+          you enter.
+        </p>
+
+        <LegalSubheading>Stored only in your browser</LegalSubheading>
+        <p>
+          Your light, dark or system theme choice is saved in your browser&apos;s local storage and is not sent to us.
+          See the <InlineLink to="/cookies">Cookie Policy</InlineLink>.
         </p>
       </LegalSection>
 
-      <LegalSection title="Information We Do Not Collect">
-        <p>EntraSave does not:</p>
+      <LegalSection title="How we use your information">
         <LegalList>
-          <li>Access your bank accounts.</li>
-          <li>Access your online banking credentials.</li>
-          <li>Monitor your browsing activity.</li>
-          <li>Read your emails or messages.</li>
-          <li>Sell your personal information.</li>
-          <li>Use your financial information for advertising purposes.</li>
-          <li>Share your financial data with advertisers.</li>
-        </LegalList>
-        <p>Your financial records remain private and are used only to provide the services you request.</p>
-      </LegalSection>
-
-      <LegalSection title="How We Use Your Information">
-        <p>We use your information to:</p>
-        <LegalList>
-          <li>Provide and maintain your account.</li>
-          <li>Store and display your financial records.</li>
-          <li>Generate reports, charts, and summaries.</li>
-          <li>Improve application performance and reliability.</li>
-          <li>Detect fraud, abuse, or unauthorized access.</li>
-          <li>Respond to support requests.</li>
-          <li>Send important account or security notifications.</li>
-        </LegalList>
-      </LegalSection>
-
-      <LegalSection title="Cookies and Analytics">
-        <p>EntraSave may use cookies and similar technologies to:</p>
-        <LegalList>
-          <li>Keep you signed in.</li>
-          <li>Remember your preferences.</li>
-          <li>Improve website performance.</li>
-          <li>Analyze application usage.</li>
-        </LegalList>
-        <p>Analytics data is collected in aggregate form and is used to improve the user experience.</p>
-      </LegalSection>
-
-      <LegalSection title="Data Security">
-        <p>We implement industry-standard security measures, including:</p>
-        <LegalList>
-          <li>HTTPS and TLS encryption.</li>
-          <li>Secure authentication and session management.</li>
-          <li>Password hashing and secure token storage.</li>
-          <li>Access controls and authorization checks.</li>
-          <li>Server monitoring and logging.</li>
-          <li>Regular security updates.</li>
+          <li><strong>To provide EntraSave:</strong> to create and run your account, store your records and show your balances, budgets and summaries. We need this information to provide the service you signed up for.</li>
+          <li><strong>To keep EntraSave secure:</strong> to authenticate you, prevent fraud and abuse, enforce rate limits and investigate incidents. This is in our and our users&apos; legitimate interest.</li>
+          <li><strong>To meet legal obligations:</strong> for example, responding to lawful requests from authorities.</li>
+          <li><strong>To help you:</strong> to answer your questions and handle your privacy requests.</li>
         </LegalList>
         <p>
-          While we work to protect your information, no method of electronic storage or internet transmission is
-          completely secure.
+          We do not sell your personal information, show advertising, use analytics or advertising cookies, or use your
+          financial records to profile you. We do not make automated decisions that have legal or similarly significant
+          effects on you.
         </p>
       </LegalSection>
 
-      <LegalSection title="Data Sharing">
-        <p>We do not sell or rent your personal information.</p>
-        <p>We may share information with trusted service providers that help us operate EntraSave, such as:</p>
+      <LegalSection title="Who we share it with">
+        <p>We share personal information only with these parties, and only as much as they need:</p>
         <LegalList>
-          <li>Cloud hosting providers</li>
-          <li>Email delivery providers</li>
-          <li>Authentication providers</li>
-          <li>Payment processors, if premium services are offered</li>
-        </LegalList>
-        <p>These providers only receive information necessary to perform their services.</p>
-      </LegalSection>
-
-      <LegalSection title="Data Retention">
-        <p>Your account information and financial records are retained while your account remains active.</p>
-        <p>If you delete your account, we may retain certain information for:</p>
-        <LegalList>
-          <li>Security and fraud prevention</li>
-          <li>Legal compliance</li>
-          <li>System backups</li>
-          <li>Financial record requirements</li>
+          <li><strong>Our hosting provider</strong>, which runs the servers and database that store EntraSave data in Singapore.</li>
+          <li><strong>Cloudflare</strong>, which delivers the website and protects it from attacks. It processes your IP address and request details when you visit.</li>
+          <li><strong>Google or Facebook</strong>, only if you choose to sign in with them, to complete the sign-in.</li>
+          <li><strong>Authorities</strong>, if the law requires it or to protect the rights, property or safety of EntraSave, our users or others.</li>
+          <li><strong>A successor</strong>, if EntraSave is transferred to another operator. They must continue to protect your information under this policy, and we will tell you before that happens.</li>
         </LegalList>
         <p>
-          Personal information will be deleted or anonymized within a reasonable period after account deletion, except
-          where retention is required by law.
+          To estimate totals across currencies, our servers download published European Central Bank reference rates.
+          No personal information is sent in that request.
         </p>
       </LegalSection>
 
-      <LegalSection title="Your Rights">
-        <p>Depending on your location, you may have the right to:</p>
+      <LegalSection title="International transfers">
+        <p>
+          EntraSave data is stored on servers in Singapore, and Cloudflare may process traffic in other countries close to
+          where you connect. When your information is transferred outside the Philippines, we remain responsible for it
+          and use providers that are bound to protect it to a standard comparable to Philippine law.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="How we protect it">
         <LegalList>
-          <li>Access your personal information.</li>
-          <li>Correct inaccurate information.</li>
-          <li>Request deletion of your account.</li>
-          <li>Request a copy of your data.</li>
-          <li>Withdraw consent where applicable.</li>
+          <li>All connections use HTTPS.</li>
+          <li>Passwords are stored as one-way hashes.</li>
+          <li>Your sign-in session is held in a secure cookie that page scripts cannot read, and it expires after a limited time.</li>
+          <li>Every request is checked so that you can reach only your own records.</li>
+          <li>Repeated failed sign-in and PIN attempts are limited.</li>
+          <li>Password vault entries are encrypted in your browser before they are stored.</li>
         </LegalList>
-        <p>To exercise these rights, please contact us.</p>
+        <p>
+          No system is perfectly secure. If a personal data breach is likely to put you at risk, we will notify you and the
+          National Privacy Commission as the law requires.
+        </p>
       </LegalSection>
 
-      <LegalSection title="Third-Party Services">
-        <p>EntraSave may use third-party services for:</p>
+      <LegalSection title="How long we keep it">
         <LegalList>
-          <li>Authentication</li>
-          <li>Email delivery</li>
-          <li>Cloud hosting</li>
-          <li>Analytics</li>
-          <li>Payment processing</li>
+          <li>We keep your account and records while your account is open.</li>
+          <li>Some records you delete in the app, such as transactions and accounts, disappear from your view straight away but stay in our database marked as deleted until your EntraSave account is deleted. Password vault entries you delete are removed immediately.</li>
+          <li>When your EntraSave account is deleted, we delete or anonymise your account and records within 30 days, unless the law requires us to keep something longer. Copies in backups are overwritten in the normal backup cycle.</li>
+          <li>Security records are kept only as long as needed to protect the service and investigate misuse.</li>
         </LegalList>
-        <p>These services maintain their own privacy policies and security practices.</p>
+        <p>See <InlineLink to="/data-deletion">how to delete your account</InlineLink>.</p>
       </LegalSection>
 
-      <LegalSection title="Children&apos;s Privacy">
+      <LegalSection title="Your rights">
+        <p>Under the Data Privacy Act of 2012 you have the right to:</p>
+        <LegalList>
+          <li>be informed about how your personal information is processed;</li>
+          <li>access your personal information;</li>
+          <li>correct inaccurate or incomplete information;</li>
+          <li>object to processing, and to have your information erased or blocked;</li>
+          <li>get a copy of your information in a commonly used electronic format (data portability);</li>
+          <li>be paid damages for harm caused by unlawful processing; and</li>
+          <li>file a complaint with the National Privacy Commission (<a href="https://privacy.gov.ph" className="font-medium text-money underline underline-offset-2" rel="noopener noreferrer" target="_blank">privacy.gov.ph</a>).</li>
+        </LegalList>
         <p>
-          EntraSave is not intended for children under the age of 18. We do not knowingly collect personal information
-          from children.
+          You can view and correct most of your information directly in the app. For anything else, email <MailLink subject="Privacy request" />
+          from the address on your account. We may ask you to confirm the account is yours, and we aim to respond within 30 days.
         </p>
+        <p>If you live outside the Philippines, you may also have rights under your local law. Contact us and we will help.</p>
       </LegalSection>
 
-      <LegalSection title="Changes to This Privacy Policy">
-        <p>
-          We may update this Privacy Policy from time to time. Changes will be posted on this page with an updated
-          revision date.
-        </p>
+      <LegalSection title="Children">
+        <p>EntraSave is for people aged 18 and over. We do not knowingly collect information from children. If you believe a child has created an account, contact us and we will delete it.</p>
       </LegalSection>
 
-      <LegalSection title="Contact">
-        <p>If you have questions about this Privacy Policy, please contact us:</p>
+      <LegalSection title="Changes to this policy">
         <p>
-          <strong>Email:</strong>{' '}
-          <a href="mailto:support@entrasave.com" className="font-medium text-emerald-700 underline">
-            support@entrasave.com
-          </a>
-        </p>
-        <p>
-          <strong>Website:</strong> https://entrasave.com
+          When we change this policy, we will update the date at the top of this page. If a change materially affects how
+          we use your information, we will tell you in the app before it takes effect.
         </p>
       </LegalSection>
     </LegalPage>

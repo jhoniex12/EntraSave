@@ -189,7 +189,10 @@ cd D:\apps\EntraSave\client
 npm run build            # outputs static files to client\dist
 ```
 
-The deployable SPA is now in `D:\apps\EntraSave\client\dist`.
+The deployable SPA is now in `D:\apps\EntraSave\client\dist`. The build also
+prerenders the public pages (home, privacy, terms, cookies, data deletion) to static
+HTML and writes `sitemap.xml` (see `client/scripts/prerender.mjs`), so search engines,
+link previews and AI assistants see real content without running JavaScript.
 
 ---
 
@@ -257,45 +260,16 @@ environment variables in NSSM.)
 2. A `web.config` already ships with the build at
    `D:\apps\EntraSave\client\dist\web.config` (it lives in
    [client/public/web.config](../client/public/web.config) and Vite copies it into `dist/`
-   on `npm run build`). You normally don't need to create it by hand. It
-   (a) reverse‑proxies `/api/*` to the Node service and (b) serves `index.html` for
-   client‑side routes (SPA fallback). For reference, its contents are:
-
-   ```xml
-   <?xml version="1.0" encoding="UTF-8"?>
-   <configuration>
-     <system.webServer>
-       <rewrite>
-         <rules>
-           <!-- Forward API calls to the Node service on localhost:4001 -->
-           <rule name="EntraSave API proxy" stopProcessing="true">
-             <match url="^api/(.*)" />
-             <action type="Rewrite" url="http://localhost:4001/api/{R:1}" />
-           </rule>
-
-           <!-- SPA fallback: anything that isn't a real file/dir -> index.html -->
-           <rule name="SPA fallback" stopProcessing="true">
-             <match url=".*" />
-             <conditions logicalGrouping="MatchAll">
-               <add input="{REQUEST_FILENAME}" matchType="IsFile" negate="true" />
-               <add input="{REQUEST_FILENAME}" matchType="IsDirectory" negate="true" />
-             </conditions>
-             <action type="Rewrite" url="/index.html" />
-           </rule>
-         </rules>
-       </rewrite>
-
-       <!-- Don't cache the HTML shell so deploys are picked up immediately -->
-       <staticContent>
-         <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="365.00:00:00" />
-       </staticContent>
-     </system.webServer>
-   </configuration>
-   ```
+   on `npm run build`). You normally don't need to create it by hand. It:
+   - reverse‑proxies `/api/*` to the Node service;
+   - serves the prerendered public pages at clean URLs (`/privacy` → `privacy.html`);
+   - serves `app.html`, the empty and `noindex` app shell, for every other client‑side
+     route (SPA fallback);
+   - revalidates HTML, `robots.txt`, `sitemap.xml` and icons on every visit, and caches
+     Vite's fingerprinted `/assets/*` for a year; and
+   - adds baseline security headers to static responses (the API sets its own).
 
    > The API proxy rule only works if **ARR proxy is enabled** at the server level (step 1).
-   > Vite fingerprints asset filenames, so long caching of `/assets/*` is safe; `index.html`
-   > is always revalidated by the SPA fallback.
 
 3. Browse to `https://finance.example.com` — you should get the EntraSave landing page,
    and `https://finance.example.com/api/auth/providers` should return JSON from the API.

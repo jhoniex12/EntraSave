@@ -1,34 +1,47 @@
-import { useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { LegalList, LegalPage, LegalSection } from '@/components/legal-page';
+import { InlineLink, LegalList, LegalPage, LegalSection, MailLink } from '@/components/legal-page';
 
 export function DataDeletionPage() {
-  useEffect(() => { document.title = 'Data Deletion Instructions | EntraSave'; }, []);
   return (
     <LegalPage
-      title="Data Deletion Instructions"
-      summary="You can request deletion of your EntraSave account and locally stored information, including information associated with Google or Facebook Login."
+      path="/data-deletion"
+      title="Delete your account and data"
+      summary="You can ask us to delete your EntraSave account and everything in it at any time, including information we received through Google or Facebook sign-in."
     >
-      <LegalSection title="Request deletion">
+      <LegalSection title="How to ask for deletion">
         <LegalList>
-          <li>Contact the administrator or support channel for the EntraSave deployment that provided your account.</li>
-          <li>Send the request from your registered email address and state that you want your EntraSave account deleted.</li>
-          <li>Do not send your password, OAuth token, financial records, or identity documents unless the operator provides a secure verification method.</li>
-          <li>The operator may ask you to verify control of the account before deletion.</li>
+          <li>Email <MailLink subject="Delete my EntraSave account" /> from the email address on your EntraSave account.</li>
+          <li>Use the subject &quot;Delete my EntraSave account&quot;. You don&apos;t need to give a reason.</li>
+          <li>Never send your password, PIN or any sign-in codes. We will never ask for them.</li>
+          <li>If we cannot confirm the request came from the account owner, we will reply and ask you to confirm before anything is deleted.</li>
         </LegalList>
-        <p>If your deployment publishes no support address, contact the person or organisation that gave you access. Self-service account deletion is not currently available in the application.</p>
+        <p>Accounts can&apos;t yet be deleted from inside the app. Until then, email is the way to do it.</p>
       </LegalSection>
 
-      <LegalSection title="What deletion covers">
-        <p>Once a verified request is approved, the operator should remove or de-identify the active user account and associated finance records, subject to legal obligations, security records, dispute needs, and limited backup retention. The operator should confirm completion or explain any information that must be retained.</p>
+      <LegalSection title="What happens next">
+        <LegalList>
+          <li>We confirm we have received your request.</li>
+          <li>Within 30 days we delete your account, profile, accounts, transactions, categories, budgets and password vault, including records you deleted earlier in the app.</li>
+          <li>We email you to confirm when it is done.</li>
+          <li>Copies in backups are overwritten in the normal backup cycle. We keep only what the law requires, and security records without your financial data for a limited time to protect the service.</li>
+        </LegalList>
+        <p>Deletion is permanent. If you might want your records later, keep your own copy first.</p>
       </LegalSection>
 
-      <LegalSection title="Disconnect Google or Facebook">
-        <p>You may separately revoke EntraSave&apos;s access in your Google Account or Facebook Apps and Websites settings. Revocation stops future provider access but does not by itself delete information already stored in EntraSave. Submit the local deletion request above as well.</p>
+      <LegalSection title="Signed in with Google or Facebook?">
+        <p>
+          Deleting your EntraSave account also deletes the information we received from Google or Facebook. You can also
+          remove EntraSave&apos;s access in your Google Account (Security, then Third-party connections) or in Facebook
+          (Settings, then Apps and websites). Removing access stops future sign-ins but does not delete data already in
+          EntraSave, so send the email above as well.
+        </p>
       </LegalSection>
 
-      <LegalSection title="Questions">
-        <p>For details about collection, retention, and your rights, read the <Link to="/privacy" className="font-medium text-emerald-700 underline">Privacy Policy</Link>.</p>
+      <LegalSection title="Delete only some data">
+        <p>
+          You can delete individual transactions, accounts, categories, budgets and vault entries yourself in the app.
+          Resetting the password vault deletes every vault entry. See the{' '}
+          <InlineLink to="/privacy">Privacy Policy</InlineLink> for how long deleted items are kept.
+        </p>
       </LegalSection>
     </LegalPage>
   );

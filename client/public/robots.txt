@@ -1,0 +1,14 @@
+# EntraSave. Public pages are open to all crawlers, including AI assistants.
+# Signed-in app pages hold no public content and are not worth crawling.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /accounts
+Disallow: /transactions
+Disallow: /budgets
+Disallow: /settings
+Disallow: /manage-account
+Disallow: /vault
+
+Sitemap: https://entrasave.com/sitemap.xml

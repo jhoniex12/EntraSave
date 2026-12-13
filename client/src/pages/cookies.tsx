@@ -1,31 +1,71 @@
-import { useEffect } from 'react';
-import { LegalList, LegalPage, LegalSection } from '@/components/legal-page';
+import { InlineLink, LegalList, LegalPage, LegalSection } from '@/components/legal-page';
+
+const COOKIES = [
+  {
+    name: 'entrasave_session',
+    purpose: 'Keeps you signed in. Page scripts cannot read it.',
+    lasts: 'Up to 8 hours, or until you sign out',
+  },
+  {
+    name: 'entrasave_oauth_google, entrasave_oauth_facebook',
+    purpose: 'Protects Google or Facebook sign-in against forged requests. Set only while you sign in with that provider.',
+    lasts: '10 minutes, removed once sign-in finishes',
+  },
+];
 
 export function CookiesPage() {
-  useEffect(() => { document.title = 'Cookie Policy | EntraSave'; }, []);
   return (
     <LegalPage
+      path="/cookies"
       title="Cookie Policy"
-      summary="EntraSave currently uses only storage needed for authentication, security, and your selected appearance. It does not currently use advertising or analytics cookies."
+      summary="EntraSave uses only the cookies and browser storage it needs to sign you in, keep the service secure and remember your theme. We do not use advertising or analytics cookies, so there is nothing to opt out of."
     >
-      <LegalSection title="Essential cookies">
-        <LegalList>
-          <li><strong>Session cookie:</strong> a signed, HttpOnly cookie keeps you authenticated. JavaScript cannot read it, and it expires according to the deployment&apos;s session policy.</li>
-          <li><strong>OAuth flow cookies:</strong> short-lived, HttpOnly cookies protect Google and Facebook sign-in against request forgery and replay. They are removed or expire after the login flow.</li>
-        </LegalList>
-        <p>These cookies are necessary to provide requested login and security functions. Blocking them prevents account sign-in from working correctly.</p>
+      <LegalSection title="Essential cookies set by EntraSave">
+        <div className="divide-y divide-line rounded-2xl border border-line">
+          {COOKIES.map(({ name, purpose, lasts }) => (
+            <dl key={name} className="grid gap-x-4 gap-y-1 p-4 text-sm sm:grid-cols-[7rem_1fr]">
+              <dt className="text-muted">Name</dt>
+              <dd className="break-words font-mono text-xs leading-6 text-ink">{name}</dd>
+              <dt className="text-muted">Purpose</dt>
+              <dd>{purpose}</dd>
+              <dt className="text-muted">Lasts</dt>
+              <dd>{lasts}</dd>
+            </dl>
+          ))}
+        </div>
+        <p>These cookies are strictly necessary. If you block them, signing in will not work.</p>
+      </LegalSection>
+
+      <LegalSection title="Cloudflare security cookies">
+        <p>
+          EntraSave is delivered through Cloudflare, which protects the site from bots and attacks. Cloudflare may set
+          short-lived, strictly necessary security cookies such as <code className="font-mono text-xs">__cf_bm</code> or{' '}
+          <code className="font-mono text-xs">cf_clearance</code>. They are not used for advertising or to track you across
+          websites.
+        </p>
       </LegalSection>
 
       <LegalSection title="Browser storage">
-        <p>Your light, dark, or system theme choice is stored in browser local storage. It is not an authentication credential and is not used to track you across websites. You can remove it using your browser&apos;s site-data controls.</p>
+        <p>
+          Your light, dark or system theme choice is saved in your browser&apos;s local storage under the key{' '}
+          <code className="font-mono text-xs">theme</code>. It never leaves your device. You can clear it with your
+          browser&apos;s site data settings.
+        </p>
       </LegalSection>
 
-      <LegalSection title="Third-party login">
-        <p>When you choose Google or Facebook Login, the provider may set its own cookies on its domains under its own policies. EntraSave does not control those provider cookies.</p>
+      <LegalSection title="Google and Facebook sign-in">
+        <p>
+          If you choose to sign in with Google or Facebook, you are sent to that provider&apos;s website, which may set its
+          own cookies under its own policies. EntraSave does not control those cookies.
+        </p>
       </LegalSection>
 
-      <LegalSection title="Future changes">
-        <p>If optional analytics or other non-essential tracking is introduced, this policy and any consent controls will be updated before that technology is enabled where consent is required.</p>
+      <LegalSection title="Managing cookies">
+        <LegalList>
+          <li>You can delete or block cookies in your browser settings. Blocking essential cookies will stop sign-in from working.</li>
+          <li>If we ever add optional cookies, such as analytics, we will update this policy and ask for your consent first.</li>
+        </LegalList>
+        <p>For more about how we handle your information, read the <InlineLink to="/privacy">Privacy Policy</InlineLink>.</p>
       </LegalSection>
     </LegalPage>
   );

@@ -1,5 +1,5 @@
 import { Brand } from '@/components/brand';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
 import { TooltipHost } from '@/components/tooltip-host';
@@ -11,6 +11,20 @@ const NAV = [
   { to: '/budgets', label: 'Budgets' },
   { to: '/settings', label: 'Settings' },
 ];
+
+const PAGE_TITLES: Record<string, string> = {
+  '/dashboard': 'Dashboard',
+  '/accounts': 'Accounts',
+  '/transactions': 'Transactions',
+  '/budgets': 'Budgets',
+  '/settings': 'Settings',
+  '/settings/currency': 'Currency',
+  '/settings/appearance': 'Appearance',
+  '/settings/categories': 'Categories',
+  '/settings/budget': 'Manage budgets',
+  '/manage-account': 'Manage account',
+  '/vault': 'Password vault',
+};
 
 const MOBILE_ICONS = {
   home: 'M3 11l9-8 9 8M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10',
@@ -35,7 +49,7 @@ const MOBILE_RIGHT = [
  * auth on every API call, so this is purely a navigation gate.
  */
 export function AppLayout() {
-  const { user, signOut } = useAuth();
+  const { user, loading, signOut } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
@@ -45,6 +59,13 @@ export function AppLayout() {
     ? 'max-w-5xl xl:max-w-7xl min-[1800px]:max-w-[1640px]'
     : 'max-w-5xl';
 
+  useEffect(() => {
+    document.title = `${PAGE_TITLES[pathname] ?? 'EntraSave'} | EntraSave`;
+  }, [pathname]);
+
+  if (loading) {
+    return <div className="flex min-h-screen items-center justify-center bg-page text-muted">Loading…</div>;
+  }
   if (!user) return <Navigate to="/sign-in" replace />;
 
   async function handleSignOut() {

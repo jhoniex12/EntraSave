@@ -1,0 +1,31 @@
+# EntraSave
+
+> EntraSave is a free, web-based personal finance tracker. People use it to see all their accounts in one place, record income, expenses and transfers, set monthly budgets per spending category and track totals across currencies. It does not connect to banks: users enter their own records, so no bank login is ever needed.
+
+EntraSave runs in any modern browser on desktop and mobile. It is operated from the Philippines, and its data is stored on servers in Singapore. It shows no ads and uses no analytics or advertising cookies.
+
+## Features
+
+- Accounts: cash, savings and other accounts, each with an opening balance and its own currency. Accounts can be archived or deleted.
+- Transactions: income and expenses with categories, descriptions and notes, plus transfers between accounts, including across currencies.
+- Budgets: a monthly spending limit per expense category, with alerts when spending is near or over the limit.
+- Multiple currencies: totals are estimated in a base currency the user chooses, using European Central Bank reference rates.
+- Dashboard: monthly and yearly income, expenses and net, a category breakdown, a trend for the current year and recent activity.
+- Password vault: website logins encrypted in the browser and unlocked with a 6-digit PIN, with lockout after repeated wrong PINs.
+- Sign in with email and password, Google or Facebook. Light, dark and system themes.
+
+## Pricing
+
+Free. No credit card is required to sign up.
+
+## Pages
+
+- [Home](https://entrasave.com/): product overview and FAQ
+- [Privacy Policy](https://entrasave.com/privacy): what is collected and why, and rights under the Philippine Data Privacy Act of 2012
+- [Terms of Service](https://entrasave.com/terms)
+- [Cookie Policy](https://entrasave.com/cookies): essential cookies only
+- [Data deletion](https://entrasave.com/data-deletion): how to delete an account and its data
+
+## Contact
+
+support@entrasave.com

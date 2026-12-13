@@ -1,5 +1,4 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { useAuth } from '@/auth/auth-context';
 import { AppLayout } from '@/components/app-layout';
 import { LandingPage } from '@/pages/landing';
 import { SignInPage } from '@/pages/sign-in';
@@ -25,18 +24,12 @@ import { DataDeletionPage } from '@/pages/data-deletion';
  * <AppLayout> requires a session (the layout redirects to /sign-in otherwise).
  * The API independently enforces auth on every request — this is only a UX gate
  * (mirrors the "middleware is a coarse navigation gate" rule, SECURITY.md §2).
+ *
+ * Public pages render without waiting for the session check, so the static
+ * HTML prerendered for them (scripts/prerender.mjs) is not replaced by a
+ * loading screen; <AppLayout> waits for it before deciding to redirect.
  */
 export function App() {
-  const { loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-neutral-50 text-neutral-500">
-        Loading…
-      </div>
-    );
-  }
-
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
