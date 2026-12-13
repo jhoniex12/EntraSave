@@ -79,7 +79,7 @@ the only trust boundary, and every layer assumes the one before it failed.
   schema is authoritative — the separate React client cannot be trusted to validate.
 - Every string field is **length-bounded**; collections are size-bounded.
 - The accepted JSON body is capped (`express.json({ limit: '1mb' })`) — defense in
-  depth alongside the IIS request cap.
+  depth alongside the reverse proxy's request-size cap (nginx in production).
 - **Output is DTO-only.** Internal fields never leave the service. React's default
   escaping is relied on; `dangerouslySetInnerHTML` with user data is forbidden.
 
@@ -105,9 +105,15 @@ the only trust boundary, and every layer assumes the one before it failed.
   'none'` CSP for the JSON API) are set once in
   [server/src/middleware/](server/src/middleware/). Do not set
   conflicting headers elsewhere.
-- TLS everywhere; HSTS on; origin firewalled to Cloudflare IPs with
-  Authenticated Origin Pulls in production. In production the SPA and API are
-  served same-site behind IIS/Cloudflare.
+- TLS everywhere; HSTS on. In production the SPA and API are served same-site
+  by nginx behind Cloudflare, and the server firewall (ufw) admits ports 80/443
+  only from Cloudflare IP ranges; the API port is not publicly reachable (see
+  [docs/PRODUCTION.md](docs/PRODUCTION.md)). Cloudflare Authenticated Origin
+  Pulls are not configured yet.
+- nginx adds `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and
+  `Permissions-Policy` to the static client files
+  ([deploy/nginx/entrasave.conf](deploy/nginx/entrasave.conf)); API responses
+  carry only the API's own headers.
 
 ### Secrets & config
 - Secrets live in `server/.env` (git-ignored), validated at boot by
@@ -133,8 +139,9 @@ the only trust boundary, and every layer assumes the one before it failed.
   forwarded chain resolves correctly).
 - The in-memory limiter supports one Node process only. Deploy Redis-backed
   limiting before horizontal scaling; this is a security requirement, not an optimization.
-- Edge defenses (Cloudflare WAF, Bot Fight, Turnstile) front auth and high-value
-  forms in production.
+- Cloudflare fronts all production traffic. Turnstile is not implemented
+  (`TURNSTILE_SECRET` is reserved in `env.ts` but unused); auth forms rely on the
+  per-IP limits above.
 
 ### Password vault
 - Entries are encrypted in the browser with AES-256-GCM. The key is derived

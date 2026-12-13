@@ -14,7 +14,10 @@ Read this file before changing code. Detailed design lives in
 - `client/`: React 19, React Router, Vite, Tailwind CSS.
 - `server/`: Node.js, Express, Zod, Prisma, SQL Server.
 - `server/prisma/`: schema, migrations, and RBAC seed data.
-- `docs/`: architecture and operating documentation.
+- `docs/`: architecture and operating documentation
+  ([docs/PRODUCTION.md](docs/PRODUCTION.md) for hosting and releases).
+- `deploy/nginx/`, `scripts/release.sh`: production web server config and the
+  release script used by the `/release` command.
 
 The browser and API are separate trust zones. The client handles presentation,
 navigation, forms, and local interaction state. The server owns authentication,
@@ -93,7 +96,10 @@ decisions to `authService`.
 - Dashboard month/year summaries, category summary, current-year trend,
   recent activity, and account balances.
 - Responsive desktop and mobile navigation and dialogs.
-- Privacy, terms, cookies, and data-deletion pages.
+- Budgets page (monthly performance by category).
+- Public landing page and privacy, terms, cookies, and data-deletion pages,
+  prerendered at build time with per-page metadata, JSON-LD, sitemap,
+  robots.txt, and llms.txt.
 
 Do not document unimplemented features as if they exist.
 
@@ -112,6 +118,10 @@ Do not document unimplemented features as if they exist.
 | Shared UI | `client/src/components/` |
 | Route-level UI | `client/src/pages/` |
 | Global responsive/theme CSS | `client/src/index.css` |
+| Public page titles/descriptions, site URL, legal date | `client/src/lib/seo.ts` |
+| New public (indexable) page | route in `App.tsx`, entry in `lib/seo.ts`, `deploy/nginx/entrasave.conf` needs no change |
+| Legal text | `client/src/pages/{privacy,terms,cookies,data-deletion}.tsx`; bump `LEGAL_UPDATED` in `lib/seo.ts` |
+| Production web server | `deploy/nginx/entrasave.conf` (then apply on the server, see docs/PRODUCTION.md) |
 | Database change | `server/prisma/schema.prisma` plus a new migration |
 
 Cross-feature server code may call another feature's public service and use its
@@ -162,3 +172,13 @@ npx prisma generate
 
 Report checks that were not run or did not pass. A change is not complete while
 known type, build, migration, or security regressions remain.
+
+## Releasing
+
+Release only when the user asks, and only `origin/main`: use the `/release`
+command (`.claude/skills/release/SKILL.md`), which wraps `scripts/release.sh`.
+Do not edit files on the production server by hand; the release script refuses
+to run over local edits. The server hosts other applications: touch only the
+`entrasave` pm2 app and nginx site, and reload nginx rather than restarting it.
+Keep legal pages, the landing FAQ and `client/public/llms.txt` factual when
+features or data handling change.

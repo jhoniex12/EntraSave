@@ -10,6 +10,7 @@ and SQL Server persistence through Prisma.
 Browser
   React 19 + React Router + Tailwind
         |
+        | HTTPS via Cloudflare -> nginx (static client build)
         | HTTPS JSON, /api, credentials: include
         v
 Node.js / Express
@@ -23,21 +24,31 @@ SQL Server
 
 The client and server are separate packages and separate trust zones. The
 browser is untrusted. Every protected operation is authenticated and authorized
-again by the API regardless of client routing state.
+again by the API regardless of client routing state. How production is hosted
+and released is in [PRODUCTION.md](PRODUCTION.md).
 
 ## 2. Repository structure
 
 ```text
 EntraSave/
+  .claude/skills/release/  the /release command (production release checklist)
   client/
-    public/brand/        logo assets
+    public/              logo, icons, social image, robots.txt, llms.txt,
+                         web manifest, IIS web.config
+    scripts/
+      prerender.mjs      build step: static HTML for public pages + sitemap
     src/
       auth/              session bootstrap and auth context
-      components/        shared layout, modal, theme, summary UI
-      lib/               API transport, endpoints, DTO mirrors, formatting
+      components/        shared layout, modal, theme, legal page, summary UI
+      lib/               API transport, endpoints, DTO mirrors, formatting,
+                         currencies, theme, vault crypto, seo metadata
       pages/             route-level screens
       App.tsx            route table
-      index.css          Tailwind and global responsive/dark-theme rules
+      main.tsx           browser entry (fonts, CSS, router, auth provider)
+      prerender-entry.tsx  build-time render of the public pages
+      index.css          Tailwind, design tokens, global responsive/dark rules
+  deploy/nginx/          production nginx site configuration
+  scripts/release.sh     production release, run on the server over SSH
   server/
     prisma/              schema, migrations, seed
     src/
@@ -53,10 +64,12 @@ EntraSave/
       app.ts              Express assembly
       server.ts           process entrypoint
   docs/
+    ARCHITECTURE.md      this document
+    PRODUCTION.md        production hosting, releases, rollback
+    WINDOWS_SERVER_SETUP.md  alternative install on Windows Server/IIS
   AGENTS.md
   CODING_STANDARDS.md
   SECURITY.md
-  ARCHITECTURE.md
 ```
 
 Both packages define `@/*` as their local `src/*` alias. They do not import
@@ -78,18 +91,52 @@ Public routes:
 - `/cookies`
 - `/data-deletion`
 
+`/sign-in` and `/sign-up` render the landing page with the sign-in dialog over
+it.
+
 Authenticated routes are nested under `AppLayout`:
 
 - `/dashboard`
 - `/accounts`
 - `/transactions`
-- `/settings`
+- `/budgets`
+- `/settings`, `/settings/currency`, `/settings/appearance`,
+  `/settings/categories`, `/settings/budget`
 - `/manage-account`
 - `/vault`
 
-`AppLayout` redirects signed-out users for navigation UX, renders the desktop
-header/profile menu, and renders the mobile bottom bar. This redirect is not a
-security control; the server remains authoritative.
+Unknown paths redirect to `/`.
+
+Public pages render immediately, without waiting for the session check, so the
+prerendered HTML is not replaced by a loading screen. `AppLayout` waits for the
+session check, then redirects signed-out users to `/sign-in`, sets the document
+title per route, and renders the desktop header/profile menu and the mobile
+bottom bar. This redirect is not a security control; the server remains
+authoritative.
+
+### Public pages, SEO and prerendering
+
+The public pages (`/`, `/privacy`, `/terms`, `/cookies`, `/data-deletion`) are
+prerendered to static HTML at build time so search engines, link previews and
+AI assistants that do not run JavaScript see the full content.
+
+- `client/src/lib/seo.ts` is the single source of page titles, descriptions,
+  canonical URLs, the site URL, the support address and the legal revision date.
+  `usePageMeta()` keeps the head tags current during client-side navigation.
+- `client/src/prerender-entry.tsx` renders each public page signed out with
+  `renderToString` and builds its head tags: canonical, Open Graph and Twitter
+  tags, and on the home page Organization, WebSite, WebApplication and FAQPage
+  JSON-LD (the FAQ comes from `LANDING_FAQ` in `pages/landing.tsx`).
+- `client/scripts/prerender.mjs` (part of `npm run build`) fills the
+  `<!-- seo:start -->` block and the root element of the built `index.html` and
+  writes `index.html`, `<page>.html`, `app.html` (an empty `noindex` shell for
+  signed-in routes and unknown URLs) and `sitemap.xml`.
+- `main.tsx` starts the app with `createRoot`, which replaces the prerendered
+  markup with identical client-rendered markup; there is no hydration step.
+- The web server must serve `/privacy` from `privacy.html` and fall back to
+  `app.html` (see `deploy/nginx/entrasave.conf`).
+- `public/robots.txt`, `public/llms.txt` and `public/site.webmanifest` are
+  static. Keep `llms.txt` and the FAQ factual when features change.
 
 ### Authentication state
 
@@ -124,12 +171,24 @@ view. This is intentional for the current application size.
 ### Responsive shell
 
 Desktop navigation appears at the `sm` breakpoint. Below it, a fixed bottom
-navigation provides Home, Accounts, Add transaction, Activity, and Settings.
-The central add button routes to `/transactions?add=1`, which opens the Add
-Transaction dialog. Main content and the bottom bar include safe-area spacing.
+navigation provides Home, Accounts, Add transaction, Activity, and Settings;
+Budgets is in the profile menu. The central add button routes to
+`/transactions?add=1`, which opens the Add Transaction dialog. Main content and
+the bottom bar include safe-area spacing.
 
-Dialogs are portaled to `document.body`, lock background scrolling, support
-Escape/backdrop close, and become scrollable bottom sheets on small screens.
+Dialogs (`components/modal.tsx`) are portaled to `document.body`, make the
+app root `inert` while open, move focus into the dialog and restore it on close,
+lock background scrolling, support Escape/backdrop close, and become scrollable
+bottom sheets on small screens.
+
+### Styling
+
+Colours come from design tokens defined as CSS variables in `index.css`, with a
+light and a dark value each, and exposed to Tailwind in `tailwind.config.ts`
+(`page`, `card`, `soft`, `ink`, `ink-2`, `muted`, `line`, `forest`, `money`,
+`chart`, `up`, `down`, `warn`). Fonts are DM Sans (text) and Lora italic
+(display accents), bundled through Fontsource. Shared primitives such as
+`PageHeader`, `Panel` and `Segmented` live in `components/ui.tsx`.
 
 ## 4. Server architecture
 
@@ -148,7 +207,7 @@ Escape/backdrop close, and become scrollable bottom sheets on small screens.
 9. not-found and final error handling.
 
 The API router mounts auth/OAuth, accounts, transactions, categories, budgets,
-monthly balances, dashboard, users, and the password vault.
+monthly balances, dashboard, users, exchange rates, and the password vault.
 
 ### Layering
 
@@ -306,7 +365,7 @@ transactions, budget status, and an aggregate dashboard response.
 
 - Header: account filter, Month/Year switch, an "est." currency pill when
   totals include converted amounts, and Add transaction.
-- KPI cards: balance, income, expenses, net, savings rate. Each has one neutral
+- KPI cards: total balance, income, expenses, net income, savings rate. Each has one neutral
   baseline: the previous month in Month mode, the monthly average in Year mode.
   The current month is unfinished, so it is never coloured against a full month.
 - Budgets: this month's spending against each budget, most-used first. A
@@ -443,9 +502,12 @@ npm run prisma:deploy --prefix server
 npm run db:seed --prefix server
 ```
 
-The Vite client proxies `/api` during development. Production deploys the
-compiled client and Express API behind HTTPS/reverse-proxy infrastructure with
-the client origin and proxy trust configured explicitly.
+The Vite client proxies `/api` during development. `npm run build` in `client/`
+typechecks, bundles, and prerenders the public pages into `client/dist`.
+
+Production serves the client build and proxies `/api` through nginx behind
+Cloudflare, with the API under pm2. Release with `/release` in Claude Code or
+`scripts/release.sh`; see [PRODUCTION.md](PRODUCTION.md).
 
 ## 11. Evolution rules
 

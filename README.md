@@ -9,7 +9,8 @@ Project guidance:
 - [CODING_STANDARDS.md](CODING_STANDARDS.md)
 - [SECURITY.md](SECURITY.md)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- [docs/WINDOWS_SERVER_SETUP.md](docs/WINDOWS_SERVER_SETUP.md) — deploy on Windows Server (IIS + SQL Server)
+- [docs/PRODUCTION.md](docs/PRODUCTION.md) — how entrasave.com is hosted, released and rolled back
+- [docs/WINDOWS_SERVER_SETUP.md](docs/WINDOWS_SERVER_SETUP.md) — alternative install on Windows Server (IIS + SQL Server)
 
 ## Features
 
@@ -17,22 +18,28 @@ Project guidance:
 - Account creation, editing, opening balances, archiving, and deletion
 - Per-account currencies, with all-account totals converted to your base
   currency at estimated exchange rates
-- Income and expense transactions
+- Income and expense transactions, and transfers between accounts (including
+  across currencies)
 - Transaction editing, deletion, monthly navigation, and category filtering
 - Manual monthly starting balances
 - Ordered categories and monthly category budgets
-- Near/over-budget alerts
-- Dashboard month/year summaries and current-year trend
+- Budgets page with near/over-budget alerts
+- Dashboard month/year summaries, budget watch, category breakdown,
+  current-year trend, recent activity, and account balances
 - Profile, currency, and theme preferences
 - Personal password vault, encrypted in the browser and unlocked with a 6-digit PIN
 - Responsive desktop and mobile navigation and dialogs
+- Public landing page and Privacy, Terms, Cookie and Data deletion pages,
+  prerendered to static HTML with search, social and structured-data metadata
 
 ## Structure
 
 ```text
-client/   React 19, React Router, Vite, Tailwind CSS
-server/   Express, Zod, Prisma, SQL Server
-docs/     Architecture documentation
+client/    React 19, React Router, Vite, Tailwind CSS
+server/    Express, Zod, Prisma, SQL Server
+docs/      Architecture and operations documentation
+deploy/    Production nginx configuration
+scripts/   Production release script
 ```
 
 The API is the trust boundary. The client never receives the session JWT and
@@ -83,6 +90,15 @@ npm run typecheck
 npm run lint
 npm run build
 ```
+
+`npm run build` also prerenders the public pages and writes `sitemap.xml` into
+`client/dist`.
+
+## Releasing
+
+Production is released from `origin/main`. In Claude Code, type `/release`;
+otherwise run `ssh bbrrelay 'bash -s' < scripts/release.sh`. See
+[docs/PRODUCTION.md](docs/PRODUCTION.md) for what it does and how to roll back.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for request flow, domain
 boundaries, and deployment constraints.

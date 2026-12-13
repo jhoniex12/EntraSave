@@ -1,5 +1,9 @@
 # Deploying EntraSave on Windows Server
 
+> **Production does not use this setup.** entrasave.com runs on Ubuntu with nginx
+> and pm2; see [PRODUCTION.md](PRODUCTION.md) for how it is hosted and released.
+> This guide remains for installing EntraSave on Windows Server/IIS.
+
 A step‑by‑step guide to run EntraSave on a Windows Server box: the **Node/Express API**
 (SQL Server + Prisma) as a Windows service, and the **React (Vite) client** served by
 **IIS**, which also reverse‑proxies `/api` to the API. This mirrors the production model in

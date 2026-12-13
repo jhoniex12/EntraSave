@@ -150,9 +150,15 @@ routes -> controllers -> services -> repository interfaces -> Prisma adapters
 
 - Use Tailwind utilities for component styling and `client/src/index.css` for
   global theme/safe-area rules.
-- Reuse the established palette: emerald for brand/income, rose for expenses or
-  destructive states, amber for warnings/manual values, neutral for structure.
-- Preserve dark-theme overrides when adding new surface/text/accent utilities.
+- Use the design tokens (`bg-page`, `bg-card`, `bg-soft`, `text-ink`,
+  `text-ink-2`, `text-muted`, `border-line`, `bg-forest`/`text-on-forest` for
+  primary actions, `text-money`/`bg-chart` for brand and income, `text-down` for
+  expenses or destructive states, `text-warn` for warnings). Each has a light and
+  a dark value; never add a raw hex colour. Older screens still use `neutral-*`,
+  `emerald-*` and `rose-*` utilities with dark overrides in `index.css`; move
+  them to tokens when you touch them.
+- Use `PageHeader` and `primaryAction` from `components/ui.tsx` for page titles
+  and primary buttons.
 - Reuse existing rounded-card, hero, summary-card, modal, and navigation
   patterns instead of creating near-duplicates.
 - Keep user-provided text escaped by React; do not use
