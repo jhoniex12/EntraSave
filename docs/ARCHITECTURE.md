@@ -174,8 +174,10 @@ view. This is intentional for the current application size.
 Desktop navigation appears at the `sm` breakpoint. Below it, a fixed bottom
 navigation provides Home, Accounts, Add transaction, Activity, and Settings;
 Budgets is in the profile menu. The central add button routes to
-`/transactions?add=1`, which opens the Add Transaction dialog. Main content and
-the bottom bar include safe-area spacing.
+`/transactions?add=1`, which opens the Add Transaction dialog
+(`components/transaction-form.tsx`); on `/calendar` it routes to
+`/calendar?add=1` and the dialog opens there instead. Main content and the
+bottom bar include safe-area spacing.
 
 Dialogs (`components/modal.tsx`) are portaled to `document.body`, make the
 app root `inert` while open, move focus into the dialog and restore it on close,
@@ -371,7 +373,9 @@ incompatible budget.
 `POST /transactions/month`, paged through every cursor up to 20 pages, and are
 grouped by their stored UTC date. Transfers show once per `transferId`; day
 totals stay per currency and leave transfers out. Selecting a day opens a dialog
-with the day's notes and the full detail of its transactions.
+with the day's notes and the full detail of its transactions. Transactions are
+added in place with the shared Add Transaction dialog: from a day it starts on
+that date and returns to the day afterwards, and the month reloads on save.
 
 Notes (`POST /notes/list|create|update|delete|done`, permissions `notes.read`
 and `notes.write`) are pinned to a day. `/notes/list` takes a zero-based month and

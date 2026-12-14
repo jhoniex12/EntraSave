@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader, Skeleton, primaryAction } from '@/components/ui';
 import { Modal } from '@/components/modal';
+import { TransactionForm } from '@/components/transaction-form';
 import { useAuth } from '@/auth/auth-context';
 import { ApiError } from '@/lib/api';
 import { api } from '@/lib/endpoints';
@@ -65,6 +66,10 @@ export function CalendarPage() {
   const [error, setError] = useState<string | null>(null);
   const [notesError, setNotesError] = useState<string | null>(null);
   const [openDay, setOpenDay] = useState<string | null>(null);
+  // The add-transaction dialog, opened here rather than on the Transactions
+  // page: `day` presets its date, `reopen` returns to that day's dialog after.
+  const [adding, setAdding] = useState<{ day?: string; reopen: boolean } | null>(null);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     // Archived accounts are included so transfers to them still have a name.
@@ -77,7 +82,6 @@ export function CalendarPage() {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    setOpenDay(null);
     (async () => {
       try {
         const query = { year, month, accountId: accountId || undefined, period: 'month' as const };
@@ -102,7 +106,9 @@ export function CalendarPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [year, month, accountId]);
+  }, [year, month, accountId, reload]);
+
+  useEffect(() => { setOpenDay(null); }, [year, month, accountId]);
 
   // Notes are not tied to an account, so they reload on month change only.
   const loadNotes = useCallback(async () => {
@@ -139,12 +145,32 @@ export function CalendarPage() {
   }, []);
   const doneCount = notes.filter((n) => n.done).length;
 
-  useEffect(() => {
+  const monthQuery = useCallback(() => {
     const next = new URLSearchParams();
     next.set('month', `${year}-${String(month + 1).padStart(2, '0')}`);
     if (accountId) next.set('account', accountId);
-    setSearchParams(next, { replace: true });
-  }, [year, month, accountId, setSearchParams]);
+    return next;
+  }, [year, month, accountId]);
+
+  // `?add=1` (the mobile + button) opens the add dialog on this page.
+  useEffect(() => {
+    if (searchParams.get('add') !== '1') return;
+    setOpenDay(null);
+    setAdding({ reopen: false });
+    setSearchParams(monthQuery(), { replace: true });
+  }, [searchParams, setSearchParams, monthQuery]);
+
+  useEffect(() => {
+    setSearchParams(monthQuery(), { replace: true });
+  }, [monthQuery, setSearchParams]);
+
+  const activeAccounts = accounts.filter((a) => !a.isArchived);
+  function closeAdd(saved: boolean) {
+    const back = adding?.reopen ? adding.day : undefined;
+    setAdding(null);
+    if (back) setOpenDay(back);
+    if (saved) setReload((n) => n + 1);
+  }
 
   const accountName = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts]);
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
@@ -180,7 +206,7 @@ export function CalendarPage() {
       <PageHeader
         title="Calendar"
         description="See what happened each day and keep notes and reminders. Select a day for the details."
-        action={<Link to="/transactions?add=1" className={primaryAction}>+ Add transaction</Link>}
+        action={<button type="button" onClick={() => setAdding({ day: isCurrentMonth ? todayKey : undefined, reopen: false })} disabled={activeAccounts.length === 0} className={primaryAction}>+ Add transaction</button>}
       />
 
       <section className="rounded-[20px] border border-line bg-card p-3 shadow-panel sm:p-4">
@@ -274,7 +300,18 @@ export function CalendarPage() {
           accountId={accountId}
           onToggleDone={toggleDone}
           onNotesChanged={loadNotes}
+          onAddTransaction={activeAccounts.length ? () => { setOpenDay(null); setAdding({ day: selected.key, reopen: true }); } : undefined}
           onClose={() => setOpenDay(null)}
+        />
+      )}
+
+      {adding && (
+        <TransactionForm
+          accounts={activeAccounts}
+          categories={categories}
+          defaultDay={adding.day}
+          onClose={() => closeAdd(false)}
+          onSaved={() => closeAdd(true)}
         />
       )}
     </div>
@@ -393,13 +430,15 @@ function NotesPanel({ notes, month, onOpen, onToggleDone }: { notes: NoteOccurre
 type NoteDraft = { title: string; details: string };
 type DialogMode = { kind: 'view' } | { kind: 'new'; draft?: NoteDraft } | { kind: 'edit'; note: NoteOccurrenceDTO } | { kind: 'delete'; note: NoteOccurrenceDTO };
 
-function DayDialog({ day, notes, describe, accountId, onToggleDone, onNotesChanged, onClose }: {
+function DayDialog({ day, notes, describe, accountId, onToggleDone, onNotesChanged, onAddTransaction, onClose }: {
   day: Day;
   notes: NoteOccurrenceDTO[];
   describe: (entry: DayEntry) => EntryView;
   accountId: string;
   onToggleDone: (note: NoteOccurrenceDTO) => void;
   onNotesChanged: () => Promise<void>;
+  /** Opens the add-transaction dialog on this day; absent when there is no active account. */
+  onAddTransaction?: () => void;
   onClose: () => void;
 }) {
   const [mode, setMode] = useState<DialogMode>({ kind: 'view' });
@@ -472,12 +511,12 @@ function DayDialog({ day, notes, describe, accountId, onToggleDone, onNotesChang
         </section>
 
         <section className="space-y-3 border-t border-line pt-5">
-          <h3 className="text-sm font-semibold text-ink">Transactions</h3>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold text-ink">Transactions</h3>
+            {onAddTransaction && <button type="button" onClick={onAddTransaction} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-money/10 px-4 text-[13px] font-semibold text-money hover:bg-money/15">+ Add transaction</button>}
+          </div>
           {count === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[13px] text-muted">No income, expenses or transfers on this day.</p>
-              <Link to="/transactions?add=1" className="inline-flex min-h-10 items-center rounded-full bg-money/5 px-4 text-[13px] font-semibold text-money hover:bg-money/10">+ Add transaction</Link>
-            </div>
+            <p className="text-[13px] text-muted">No income, expenses or transfers on this day.</p>
           ) : (
             <>
               {totals.map(([cur, t]) => {

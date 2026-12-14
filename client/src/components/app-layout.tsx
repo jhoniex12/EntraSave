@@ -156,7 +156,9 @@ export function AppLayout() {
 
           <div className="flex flex-1 justify-center">
             <NavLink
-              to="/transactions?add=1"
+              // The calendar adds in place (on the day being viewed); elsewhere the
+              // Transactions page opens its add dialog.
+              to={pathname === '/calendar' ? '/calendar?add=1' : '/transactions?add=1'}
               aria-label="Add transaction"
               className="-mt-6 flex h-14 w-14 touch-manipulation items-center justify-center rounded-full bg-forest text-on-forest shadow-lg ring-4 ring-card transition hover:bg-money active:scale-95"
             >
