@@ -2,7 +2,7 @@
 
 > EntraSave is a free, web-based personal finance tracker. People use it to see all their accounts in one place, record income, expenses and transfers, set monthly budgets per spending category and track totals across currencies. It does not connect to banks: users enter their own records, so no bank login is ever needed.
 
-EntraSave runs in any modern browser on desktop and mobile. It is operated from the Philippines, and its data is stored on servers in Singapore. It shows no ads and uses no analytics or advertising cookies.
+EntraSave runs in any modern browser on desktop and mobile, and has an iPhone app in public beta (https://testflight.apple.com/join/t1c25NRV). It is operated from the Philippines, and its data is stored on servers in Singapore. It shows no ads and uses no analytics or advertising cookies.
 
 ## Features
 
@@ -13,7 +13,7 @@ EntraSave runs in any modern browser on desktop and mobile. It is operated from 
 - Multiple currencies: totals are estimated in a base currency the user chooses, using European Central Bank reference rates.
 - Dashboard: monthly and yearly income, expenses and net, a category breakdown, a trend for the current year and recent activity.
 - Password vault: website logins encrypted in the browser and unlocked with a 6-digit PIN, with lockout after repeated wrong PINs.
-- Sign in with email and password, Google or Facebook. Light, dark and system themes.
+- Sign in with email and password, Google, Facebook or Apple. Light, dark and system themes.
 
 ## Pricing
 

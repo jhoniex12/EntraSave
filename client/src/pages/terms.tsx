@@ -36,7 +36,7 @@ export function TermsPage() {
 
       <LegalSection title="4. Your account">
         <LegalList>
-          <li>You can sign up with email and a password, or with Google or Facebook.</li>
+          <li>You can sign up with email and a password, or with Google, Facebook or Apple, on the website or in the iPhone app.</li>
           <li>Give accurate information and keep your password, PIN and sign-in accounts secure.</li>
           <li>You are responsible for activity in your account. Tell us straight away at <MailLink subject="Unauthorised account access" /> if you think someone else has accessed it.</li>
         </LegalList>

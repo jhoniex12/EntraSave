@@ -111,7 +111,8 @@ export function PrivacyPage() {
         <LegalList>
           <li>All connections use HTTPS.</li>
           <li>Passwords are stored as one-way hashes.</li>
-          <li>Your sign-in session is held in a secure cookie that page scripts cannot read, and it expires after a limited time.</li>
+          <li>On the website, your sign-in session is held in a secure cookie that page scripts cannot read, and it expires after a limited time.</li>
+          <li>In the iPhone app, your sign-in is kept in the iPhone&apos;s Keychain on that device only, and lasts up to 30 days or until you sign out.</li>
           <li>Every request is checked so that you can reach only your own records.</li>
           <li>Repeated failed sign-in and PIN attempts are limited.</li>
           <li>Password vault entries are encrypted in your browser before they are stored.</li>
@@ -119,6 +120,16 @@ export function PrivacyPage() {
         <p>
           No system is perfectly secure. If a personal data breach is likely to put you at risk, we will notify you and the
           National Privacy Commission as the law requires.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="The iPhone app">
+        <p>
+          The EntraSave iPhone app uses the same account and the same records as the website; nothing extra is
+          collected. It keeps only your sign-in on the phone. While the app is in beta, it is installed through
+          Apple&apos;s TestFlight. Under Apple&apos;s terms, TestFlight may share with us crash reports, your device
+          model and iOS version, and any feedback or screenshots you choose to send. The app shows no ads and has no
+          analytics.
         </p>
       </LegalSection>
 

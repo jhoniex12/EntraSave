@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
 import { Brand } from '@/components/brand';
 import { ThemeSelector } from '@/components/theme-selector';
-import { usePageMeta } from '@/lib/seo';
+import { IOS_BETA_URL, usePageMeta } from '@/lib/seo';
 import { BalancePreview } from './balance-preview';
 
 const NAV = [
@@ -40,7 +40,7 @@ const FEATURES = [
 export const LANDING_FAQ = [
   ['Is EntraSave free?', 'Yes. EntraSave is free to use and you don’t need a credit card to sign up. If paid features are ever added, you’ll be told the price before anything is charged.'],
   ['Do I need to link my bank?', 'No. Add each account with a starting balance, then enter income, expenses and transfers yourself. You never need to enter your bank login.'],
-  ['Can I use EntraSave on my phone?', 'Yes. Sign in from your phone’s browser to check balances or add a transaction. You can use the same account on your computer.'],
+  ['Can I use EntraSave on my phone?', 'Yes. The EntraSave iPhone app is in public beta through Apple’s TestFlight app, and you can also sign in from any phone’s browser. The same account works on your phone and your computer.'],
   ['How do currency conversions work?', 'Each account keeps its own currency. Choose a base currency in Settings and EntraSave estimates totals across accounts using European Central Bank reference rates. Individual transactions stay in their original currency.'],
   ['What happens when I reach a budget limit?', 'EntraSave highlights categories that are close to or over their monthly limits. You can open a category to review the transactions behind the total.'],
   ['Who can see my financial data?', 'Only you. Your records are private to your account, stored on servers in Singapore and never sold. EntraSave shows no ads and uses no analytics or advertising cookies.'],
@@ -188,7 +188,7 @@ export function LandingPage() {
             <Icon path="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8.5 12l2.5 2.5 5-5" className="mb-5 size-10 text-money" />
             <h2 className={HEADING}>Privacy and security</h2>
             <p className="mt-5 max-w-md leading-relaxed text-ink-2">
-              Your accounts and transactions are private to your login. Sign in with email, Google or Facebook and start tracking without connecting your bank.
+              Your accounts and transactions are private to your login. Sign in with email, Google, Facebook or Apple and start tracking without connecting your bank.
             </p>
             <Link to="/privacy" className="mt-4 inline-flex min-h-11 items-center gap-2 font-semibold text-money hover:underline">
               Read our privacy policy <Icon path="M4 12h16m-7-7 7 7-7 7" className="size-5" />
@@ -205,6 +205,26 @@ export function LandingPage() {
                 <p className="pb-5 leading-relaxed text-ink-2">{answer}</p>
               </details>
             ))}
+          </div>
+        </section>
+
+        <section id="iphone" aria-labelledby="iphone-heading" className={`${CONTAINER} pb-16 lg:pb-24`}>
+          <div className="flex flex-col items-center gap-6 rounded-[28px] border border-line bg-page p-7 text-center sm:p-10 lg:flex-row lg:justify-between lg:text-left">
+            <div className="flex flex-col items-center gap-5 lg:flex-row">
+              <div className="grid size-16 shrink-0 place-items-center rounded-2xl bg-chart/10 text-money">
+                <Icon path="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM11 18.5h2" className="size-8" />
+              </div>
+              <div>
+                <h2 id="iphone-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">EntraSave for iPhone</h2>
+                <p className="mt-2 max-w-xl leading-relaxed text-ink-2">
+                  Now in public beta. Install it with Apple’s free TestFlight app, then sign in with your EntraSave account.
+                </p>
+              </div>
+            </div>
+            <a href={IOS_BETA_URL} target="_blank" rel="noopener noreferrer" className={`${PRIMARY} min-h-[50px] shrink-0 px-6 text-sm sm:min-h-14 sm:px-7 sm:text-base`}>
+              Get the iPhone app (beta)
+              <Icon path="M7 17 17 7M8 7h9v9" className="size-5" />
+            </a>
           </div>
         </section>
 

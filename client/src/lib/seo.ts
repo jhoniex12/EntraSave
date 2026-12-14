@@ -9,6 +9,8 @@ import { useEffect } from 'react';
 export const SITE_URL = 'https://entrasave.com';
 export const SITE_NAME = 'EntraSave';
 export const SUPPORT_EMAIL = 'support@entrasave.com';
+/** Public TestFlight link for the iPhone app beta (Apple's beta app). Replace with the App Store link at launch. */
+export const IOS_BETA_URL = 'https://testflight.apple.com/join/t1c25NRV';
 export const OG_IMAGE = `${SITE_URL}/og-image.png`;
 
 /** Date the legal pages were last revised. Shown on each page and used as the sitemap lastmod. */
