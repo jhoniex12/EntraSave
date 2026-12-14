@@ -113,6 +113,9 @@ struct DashboardMonth: Decodable, Hashable {
 }
 
 struct DashboardSummary: Decodable {
+    /// The year shown and the earliest year with activity (older servers omit them).
+    let year: Int?
+    let firstYear: Int?
     let totalBalance: String
     let accountCount: Int
     let currency: String

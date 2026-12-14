@@ -10,7 +10,12 @@ export const dashboardSummary = defineRoute({
   name: 'dashboard.summary',
   permission: 'transactions.read',
   rateLimit: 'transaction.list',
-  schema: z.object({ accountId: z.string().cuid().optional() }).strict(),
-  handler: ({ ctx, input }) => dashboardService.getSummary(ctx, input.accountId),
+  schema: z.object({
+    accountId: z.string().cuid().optional(),
+    // Any past year can be shown; month is 0-based, as elsewhere in the API.
+    year: z.number().int().min(2000).max(2100).optional(),
+    month: z.number().int().min(0).max(11).optional(),
+  }).strict(),
+  handler: ({ ctx, input }) => dashboardService.getSummary(ctx, input),
   audit: false,
 });

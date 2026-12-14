@@ -30,6 +30,15 @@ enum AppConfig {
         return "home"
     }
 
+    /// Debug only: `-chartYear 2025` opens Home's trend chart on that year.
+    static var debugChartYear: Int? {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let index = args.firstIndex(of: "-chartYear"), index + 1 < args.count { return Int(args[index + 1]) }
+        #endif
+        return nil
+    }
+
     /// Debug only: `-signedOut` with `-demo` shows the sign-in screen.
     static var demoSignedOut: Bool {
         #if DEBUG

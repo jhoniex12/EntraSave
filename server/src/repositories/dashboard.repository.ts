@@ -32,8 +32,11 @@ export interface DashboardOverview {
   accountCount: number;
   /** Per-month totals by (type, currency), in `ranges` order. */
   months: Array<{ key: string; label: string; totals: DashboardTypeTotal[] }>;
+  /** Category totals for `focusMonth`. */
   categoryBreakdown: DashboardCategoryTotal[];
   yearToDateCategoryBreakdown: DashboardCategoryTotal[];
+  /** Date of the earliest (non-deleted) transaction in scope, or null if none. */
+  firstActivity: Date | null;
 }
 
 export interface DashboardRepository {
@@ -45,6 +48,7 @@ export interface DashboardRepository {
     userId: string,
     ranges: MonthRange[],
     yearToDate: { start: Date; end: Date },
+    focusMonth: MonthRange,
     accountId?: string,
   ): Promise<DashboardOverview>;
 }

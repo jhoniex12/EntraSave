@@ -13,6 +13,13 @@ export interface DashboardMonthDTO {
 }
 
 export interface DashboardSummaryDTO {
+  /** The year shown (the current year unless one was asked for). */
+  year: number;
+  /** The month shown (0-based) by the *ThisMonth fields and categoryBreakdown. */
+  month: number;
+  /** Earliest year with activity (or the current year): the lower bound for year navigation. */
+  firstYear: number;
+  /** Always the balance today, whatever period is shown. */
   totalBalance: string;
   accountCount: number;
   currency: string;
@@ -36,6 +43,6 @@ export interface DashboardSummaryDTO {
     type: 'INCOME' | 'EXPENSE';
     amount: string;
   }>;
-  /** Current calendar year, January → present month. */
+  /** The shown year, January → December (or → the present month for the current year). */
   monthly: DashboardMonthDTO[];
 }

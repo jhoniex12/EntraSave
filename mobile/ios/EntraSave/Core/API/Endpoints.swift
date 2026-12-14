@@ -53,6 +53,12 @@ extension APIClient {
 
     func dashboard() async throws -> DashboardSummary { try await post("/dashboard/summary") }
 
+    /// A past year's summary (the monthly trend covers all of it).
+    func dashboard(year: Int) async throws -> DashboardSummary {
+        struct Body: Encodable { let year: Int }
+        return try await post("/dashboard/summary", Body(year: year))
+    }
+
     func accountSummaries() async throws -> [AccountSummary] {
         struct Body: Encodable { let includeArchived = false }
         return try await post("/accounts/summary", Body())

@@ -17,6 +17,7 @@ class PrismaDashboardRepository implements DashboardRepository {
     userId: string,
     ranges: MonthRange[],
     yearToDate: { start: Date; end: Date },
+    focusMonth: MonthRange,
     accountId?: string,
   ): Promise<DashboardOverview> {
     const accountScope = accountId ? { accountId } : {};
@@ -57,14 +58,17 @@ class PrismaDashboardRepository implements DashboardRepository {
         }));
     };
 
-    const currentMonth = ranges.at(-1);
-    const [accountCount, monthAggs, categoryBreakdown, yearToDateCategoryBreakdown] = await Promise.all([
+    const [accountCount, monthAggs, categoryBreakdown, yearToDateCategoryBreakdown, first] = await Promise.all([
       prisma.account.count({
         where: { userId, deletedAt: null, isArchived: false, ...(accountId ? { id: accountId } : {}) },
       }),
       Promise.all(ranges.map((r) => typeSums(r.start, r.end))),
-      currentMonth ? categorySums(currentMonth.start, currentMonth.end) : Promise.resolve([]),
+      categorySums(focusMonth.start, focusMonth.end),
       categorySums(yearToDate.start, yearToDate.end),
+      prisma.transaction.aggregate({
+        _min: { occurredAt: true },
+        where: { userId, deletedAt: null, ...accountScope },
+      }),
     ]);
 
     return {
@@ -80,6 +84,7 @@ class PrismaDashboardRepository implements DashboardRepository {
       })),
       categoryBreakdown,
       yearToDateCategoryBreakdown,
+      firstActivity: first._min.occurredAt ?? null,
     };
   }
 }

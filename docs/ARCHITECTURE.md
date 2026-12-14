@@ -411,8 +411,10 @@ The dashboard answers one question: "am I saving this month, and is any
 spending over budget?" It loads account summaries, categories, recent
 transactions, budget status, and an aggregate dashboard response.
 
-- Header: account filter, Month/Year switch, an "est." currency pill when
-  totals include converted amounts, and Add transaction.
+- Header: period arrows (any past month or year back to the first year with
+  activity, never the future; "Today" returns), account filter, Month/Year
+  switch, an "est." currency pill when totals include converted amounts, and
+  Add transaction.
 - KPI cards: total balance, income, expenses, net income, savings rate. Each has one neutral
   baseline: the previous month in Month mode, the monthly average in Year mode.
   The current month is unfinished, so it is never coloured against a full month.
@@ -421,11 +423,17 @@ transactions, budget status, and an aggregate dashboard response.
   marked. Each row opens that category's transactions.
 - Categories: a ranked list with share bars (Spending / Income), following the
   period switch; the rows plus "Other" sum to the period total.
-- Cash flow: income vs expenses per month, January to now; the current month is
-  dashed.
+- Cash flow: income vs expenses per month of the shown year (January to now for
+  the current year); only the current month is dashed.
 - Recent activity, and account balances ranked in the base currency.
 
-The server constructs trend ranges from January through the current UTC month.
+`POST /dashboard/summary` takes optional `year` and `month` (0-based). The
+server builds the trend from January through December of a past year, or through
+the current UTC month for this year, and refuses future years. `month` (default:
+the latest month shown) drives the *ThisMonth fields and the monthly category
+breakdown. `totalBalance` is always today's. The response echoes `year`/`month`
+and gives `firstYear` (earliest activity) so clients can bound navigation. The
+iOS Home chart steps through years the same way.
 Explanations live in tooltips (`data-tip`, rendered by `TooltipHost`), not as
 sentences on the page.
 

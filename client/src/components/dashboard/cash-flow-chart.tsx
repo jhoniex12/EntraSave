@@ -13,7 +13,7 @@ function niceTicks(max: number, count = 4): number[] {
 }
 
 /**
- * Income vs expenses per month this year. Pastel bars with a solid cap: income
+ * Income vs expenses per month of the shown year. Pastel bars with a solid cap: income
  * in the money hue, expenses in neutral ink (spending isn't a problem by
  * itself). The current, unfinished month is drawn dashed. Each column opens
  * that month's transactions; the tooltip leads with the month's net.
@@ -24,6 +24,8 @@ export function CashFlowChart({ months, currency, accountId = '', year }: {
   accountId?: string;
   year: number;
 }) {
+  const today = new Date();
+  const currentMonthKey = `${today.getUTCFullYear()}-${String(today.getUTCMonth() + 1).padStart(2, '0')}`;
   const ticks = niceTicks(Math.max(0, ...months.flatMap((m) => [Number(m.income), Number(m.expense)])));
   const top = ticks[ticks.length - 1] ?? 1;
   const height = (value: string) => `${Math.max(0, Math.min(100, (Number(value) / top) * 100))}%`;
@@ -61,7 +63,8 @@ export function CashFlowChart({ months, currency, accountId = '', year }: {
             ))}
             <div className="absolute inset-0 flex items-end gap-0.5 sm:gap-1.5">
               {months.map((m, index) => {
-                const partial = index === months.length - 1;
+                // Only the current month is still running; a past year's December is complete.
+                const partial = index === months.length - 1 && m.key === currentMonthKey;
                 return (
                   <Link
                     key={m.key}

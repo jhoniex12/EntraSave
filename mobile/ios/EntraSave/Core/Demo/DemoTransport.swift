@@ -73,10 +73,12 @@ final class DemoTransport: APITransport {
             let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
             let now = Calendar.current.component(.month, from: Date())
             return [
+                "year": (body["year"] as? Int) ?? Calendar.current.component(.year, from: Date()),
+                "month": 0, "firstYear": Calendar.current.component(.year, from: Date()) - 1,
                 "totalBalance": "138585.5000", "accountCount": 3, "currency": "PHP", "ratesAsOf": "2026-12-12",
                 "incomeThisMonth": "51960.0000", "expenseThisMonth": "10430.5000", "netThisMonth": "41529.5000",
                 "yearToDate": ["income": "0", "expense": "0", "net": "0"], "categoryBreakdown": [], "yearToDateCategoryBreakdown": [],
-                "monthly": (0..<now).map { i in
+                "monthly": (0..<((body["year"] as? Int).map { $0 < Calendar.current.component(.year, from: Date()) ? 12 : now } ?? now)).map { i in
                     ["key": "\(i)", "label": months[i], "income": "\(42000 + (i * 1700) % 9000).0000", "expense": "\(21000 + (i * 2900) % 12000).0000", "net": "0"]
                 },
             ]

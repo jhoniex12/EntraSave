@@ -11,6 +11,11 @@ struct HomeView: View {
     @State private var recent: [ActivityEntry] = []
     @State private var error: String?
     @State private var adding = false
+    /// The year the trend chart shows; nil means this year (from `summary`).
+    @State private var chartYear: Int? = AppConfig.debugChartYear
+    @State private var yearSummary: DashboardSummary?
+
+    private let thisYear = Calendar.current.component(.year, from: Date())
 
     var body: some View {
         NavigationStack {
@@ -20,7 +25,7 @@ struct HomeView: View {
                         MessageView(title: "Couldn't load your summary", message: error, retry: { Task { await load() } })
                     } else if let summary {
                         balanceCard(summary)
-                        trendCard(summary)
+                        trendCard(yearSummary ?? summary)
                         accountsCard(summary)
                         recentCard
                     } else {
@@ -40,6 +45,7 @@ struct HomeView: View {
             }
             .refreshable { await load() }
             .task(id: data.revision) { await load() }
+            .task(id: chartYear) { await loadYear() }
             .sheet(isPresented: $adding) { TransactionFormView(mode: .create(accountId: nil)) }
         }
     }
@@ -75,7 +81,27 @@ struct HomeView: View {
 
     private func trendCard(_ summary: DashboardSummary) -> some View {
         Card {
-            Text("This year").font(.headline).foregroundStyle(Color.esInk)
+            let shown = chartYear ?? thisYear
+            let first = min(summary.firstYear ?? self.summary?.firstYear ?? thisYear, shown)
+            HStack {
+                Text(shown == thisYear ? "This year" : String(shown)).font(.headline).foregroundStyle(Color.esInk)
+                Spacer()
+                Button { Haptics.tap(); chartYear = shown - 1 } label: {
+                    Image(systemName: "chevron.left").frame(width: 36, height: 36)
+                }
+                .disabled(shown <= first)
+                .accessibilityLabel("Previous year")
+                Button { Haptics.tap(); chartYear = shown + 1 == thisYear ? nil : shown + 1 } label: {
+                    Image(systemName: "chevron.right").frame(width: 36, height: 36)
+                }
+                .disabled(shown >= thisYear)
+                .accessibilityLabel("Next year")
+            }
+            .buttonStyle(.borderless)
+            if shown != thisYear {
+                Text("Income \(Money.format(yearTotal(summary, \.income), summary.currency, whole: true)) · Expenses \(Money.format(yearTotal(summary, \.expense), summary.currency, whole: true))")
+                    .font(.caption).foregroundStyle(Color.esMuted)
+            }
             Chart {
                 ForEach(summary.monthly, id: \.key) { month in
                     BarMark(x: .value("Month", month.label), y: .value("Amount", (Money.decimal(month.income) as NSDecimalNumber).doubleValue))
@@ -89,7 +115,7 @@ struct HomeView: View {
             .chartForegroundStyleScale(["Income": Color.esChart, "Expenses": Color.esDown])
             .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
             .frame(height: 180)
-            .accessibilityLabel("Income and expenses by month this year")
+            .accessibilityLabel("Income and expenses by month, \(chartYear.map(String.init) ?? "this year")")
         }
     }
 
@@ -130,6 +156,18 @@ struct HomeView: View {
                 if entry.id != recent.last?.id { Divider() }
             }
         }
+    }
+
+    private func yearTotal(_ summary: DashboardSummary, _ field: KeyPath<DashboardMonth, String>) -> Decimal {
+        summary.monthly.reduce(Decimal(0)) { $0 + Money.decimal($1[keyPath: field]) }
+    }
+
+    private func loadYear() async {
+        guard let year = chartYear else {
+            yearSummary = nil
+            return
+        }
+        yearSummary = try? await data.api.dashboard(year: year)
     }
 
     private func load() async {

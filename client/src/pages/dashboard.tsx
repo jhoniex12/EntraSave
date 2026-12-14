@@ -28,10 +28,40 @@ export function DashboardPage() {
   const [refreshing, setRefreshing] = useState(true);
   const seq = useRef(0);
 
+  // The shown period. Month view steps through months (across years); year view
+  // steps through years. Both start at today and never go past it.
   const now = new Date();
-  const year = now.getUTCFullYear();
-  const month = now.getUTCMonth();
+  const thisYear = now.getUTCFullYear();
+  const thisMonth = now.getUTCMonth();
+  const [year, setYear] = useState(thisYear);
+  const [month, setMonth] = useState(thisMonth);
   const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const firstYear = Math.min(summary?.firstYear ?? thisYear, year);
+  const isLatest = period === 'month' ? year === thisYear && month === thisMonth : year === thisYear;
+  const atStart = period === 'month' ? year === firstYear && month === 0 : year <= firstYear;
+  const shortMonth = new Date(Date.UTC(year, month, 1)).toLocaleDateString('en-AU', { month: 'short', timeZone: 'UTC' });
+  const periodLabel = period === 'month'
+    ? new Date(Date.UTC(year, month, 1)).toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    : year === thisYear
+      ? `Jan – ${now.toLocaleDateString('en-AU', { month: 'short', timeZone: 'UTC' })} ${year}`
+      : String(year);
+
+  function step(delta: number) {
+    if (period === 'year') {
+      const next = year + delta;
+      setYear(next);
+      setMonth(next === thisYear ? thisMonth : 11);
+      return;
+    }
+    const date = new Date(Date.UTC(year, month + delta, 1));
+    setYear(date.getUTCFullYear());
+    setMonth(date.getUTCMonth());
+  }
+
+  function showLatest() {
+    setYear(thisYear);
+    setMonth(thisMonth);
+  }
 
   // Accounts, categories and budgets don't depend on the account filter.
   useEffect(() => {
@@ -51,7 +81,7 @@ export function DashboardPage() {
     const n = ++seq.current;
     setRefreshing(true);
     Promise.all([
-      api.dashboard.summary(accountId ? { accountId } : {}),
+      api.dashboard.summary({ ...(accountId ? { accountId } : {}), year, month }),
       api.transactions.list({ pageSize: 6, accountId: accountId || undefined }),
     ])
       .then(([nextSummary, nextRecent]) => {
@@ -67,7 +97,7 @@ export function DashboardPage() {
       .finally(() => {
         if (n === seq.current) setRefreshing(false);
       });
-  }, [accountId]);
+  }, [accountId, year, month]);
 
   const accountName = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts]);
   const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
@@ -78,11 +108,18 @@ export function DashboardPage() {
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div className="min-w-0">
         <h1 className="truncate text-2xl font-semibold tracking-[-0.04em] text-ink sm:text-[32px]">Hi, {firstName}</h1>
-        <p className="mt-1 text-sm text-muted">
-          {period === 'month'
-            ? now.toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-            : `Jan – ${now.toLocaleDateString('en-AU', { month: 'short', timeZone: 'UTC' })} ${year}`}
-        </p>
+        <div className="-ml-2 mt-1 flex items-center gap-0.5 text-sm">
+          <button type="button" onClick={() => step(-1)} disabled={atStart} aria-label={period === 'month' ? 'Previous month' : 'Previous year'} className="grid size-10 place-items-center rounded-full text-muted hover:bg-soft hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent">
+            <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
+          </button>
+          <span className="min-w-[8.5rem] text-center font-medium text-ink-2" aria-live="polite">{periodLabel}</span>
+          <button type="button" onClick={() => step(1)} disabled={isLatest} aria-label={period === 'month' ? 'Next month' : 'Next year'} className="grid size-10 place-items-center rounded-full text-muted hover:bg-soft hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent">
+            <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
+          </button>
+          {!(year === thisYear && month === thisMonth) && (
+            <button type="button" onClick={showLatest} className="ml-1 min-h-10 rounded-full px-3 text-[13px] font-semibold text-money hover:bg-money/10">Today</button>
+          )}
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {accounts.length > 1 && (
@@ -130,8 +167,11 @@ export function DashboardPage() {
 
   const currency = summary.currency;
   const months = summary.monthly;
-  const current = months.at(-1);
-  const prior = months.length > 1 ? months.at(-2) : undefined;
+  const current = months[summary.month] ?? months.at(-1);
+  const prior = summary.month > 0 ? months[summary.month - 1] : undefined;
+  const showsThisMonth = summary.year === thisYear && summary.month === thisMonth;
+  const monthWhen = showsThisMonth ? 'this month so far' : `in ${current?.label ?? ''} ${summary.year}`;
+  const yearWhen = summary.year === thisYear ? `${summary.year} to date` : `in ${summary.year}`;
   // A month with no activity is not a baseline: compare with nothing rather than "₱0 in Oct".
   const previous = prior && (Number(prior.income) !== 0 || Number(prior.expense) !== 0) ? prior : undefined;
   const isMonth = period === 'month';
@@ -168,7 +208,7 @@ export function DashboardPage() {
             icon={KpiIcons.income}
             value={formatMoneyShort(income, currency)}
             exact={formatMoney(income, currency)}
-            tip={`Money in, ${isMonth ? 'this month so far' : `${year} to date`}.${scopeTip}`}
+            tip={`Money in, ${isMonth ? monthWhen : yearWhen}.${scopeTip}`}
             footer={isMonth ? (previous ? `${formatMoneyShort(previous.income, currency)} in ${previous.label}` : undefined) : `${avg(income)} / mo avg`}
           />
           <KpiTile
@@ -177,7 +217,7 @@ export function DashboardPage() {
             icon={KpiIcons.expense}
             value={formatMoneyShort(expense, currency)}
             exact={formatMoney(expense, currency)}
-            tip={`Money out, ${isMonth ? 'this month so far' : `${year} to date`}.${scopeTip}`}
+            tip={`Money out, ${isMonth ? monthWhen : yearWhen}.${scopeTip}`}
             footer={isMonth ? (previous ? `${formatMoneyShort(previous.expense, currency)} in ${previous.label}` : undefined) : `${avg(expense)} / mo avg`}
           />
           <KpiTile
@@ -197,7 +237,7 @@ export function DashboardPage() {
             tip="Net as a share of income."
             footer={isMonth
               ? (previous ? `${savingsRate(previous.income, previous.net) ?? '—'}${savingsRate(previous.income, previous.net) === null ? '' : '%'} in ${previous.label}` : undefined)
-              : `${months[0]?.label ?? 'Jan'} – ${current?.label ?? ''}`}
+              : `${months[0]?.label ?? 'Jan'} – ${months.at(-1)?.label ?? ''}`}
           />
         </section>
 
@@ -208,7 +248,7 @@ export function DashboardPage() {
             names={categoryName}
             currency={baseCurrency}
             monthKey={monthKey}
-            monthLabel={now.toLocaleDateString('en-AU', { month: 'short', timeZone: 'UTC' })}
+            monthLabel={shortMonth}
           />
           </div>
           <div className="min-w-0 lg:col-span-5">
@@ -217,7 +257,7 @@ export function DashboardPage() {
             items={isMonth ? summary.categoryBreakdown : summary.yearToDateCategoryBreakdown}
             names={categoryName}
             currency={currency}
-            periodLabel={isMonth ? now.toLocaleDateString('en-AU', { month: 'short', timeZone: 'UTC' }) : String(year)}
+            periodLabel={isMonth ? shortMonth : String(year)}
             linkFor={(id) => `/transactions?month=${monthKey}${isMonth ? '' : '&period=year'}${id ? `&category=${id}` : ''}${accountId ? `&account=${accountId}` : ''}`}
           />
           </div>

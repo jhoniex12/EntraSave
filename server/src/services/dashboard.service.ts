@@ -9,6 +9,7 @@ import type {
 import type { DashboardMonthDTO, DashboardSummaryDTO } from '@/dto/dashboard.dto';
 import { fxService } from '@/services/fx.service';
 import { mergeCategoryTotals, transactionService } from '@/services/transaction.service';
+import { ValidationError } from '@/utils/app-error';
 
 /**
  * Dashboard — service layer (ARCHITECTURE.md §8, §10). Owns the (pure) date
@@ -19,22 +20,46 @@ import { mergeCategoryTotals, transactionService } from '@/services/transaction.
 export class DashboardService {
   constructor(private readonly repo: DashboardRepository) {}
 
-  async getSummary(ctx: AuthContext, accountId?: string): Promise<DashboardSummaryDTO> {
-    const ranges = currentYearMonths();
+  /**
+   * `year` defaults to the current year and may be any past year (never a future
+   * one). The monthly trend covers that whole year, or January → this month for
+   * the current year. `month` picks the month the *ThisMonth figures and the
+   * monthly category breakdown describe: by default the latest month shown.
+   * The total balance is always today's.
+   */
+  async getSummary(
+    ctx: AuthContext,
+    input: { accountId?: string; year?: number; month?: number } = {},
+  ): Promise<DashboardSummaryDTO> {
+    const { accountId } = input;
     const now = new Date();
-    const yearToDate = {
-      start: new Date(Date.UTC(now.getUTCFullYear(), 0, 1)),
-      end: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)),
-    };
-    // `accountId` (optional) scopes the whole summary — balances, monthly trend,
-    // year-to-date and category breakdowns — to one account. getMonthSummary
-    // also proves the caller owns that account and picks the display currency.
-    const [overview, currentSummary] = await Promise.all([
-      this.repo.overview(ctx.userId, ranges, yearToDate, accountId),
-      transactionService.getMonthSummary(ctx, now.getUTCFullYear(), now.getUTCMonth(), accountId),
-    ]);
+    const thisYear = now.getUTCFullYear();
+    const thisMonth = now.getUTCMonth();
+    const year = input.year ?? thisYear;
+    if (year > thisYear) throw new ValidationError({ year: ['That year has not started yet.'] });
+    const lastMonth = year === thisYear ? thisMonth : 11;
+    const month = Math.min(input.month ?? lastMonth, lastMonth);
 
-    const converter = await fxService.converter(currentSummary.currency, [
+    const ranges = yearMonths(year, lastMonth);
+    const focus = ranges[month] as MonthRange;
+    const yearToDate = {
+      start: new Date(Date.UTC(year, 0, 1)),
+      end: new Date(Date.UTC(year, lastMonth + 1, 1)),
+    };
+    const showsToday = year === thisYear && month === thisMonth;
+    // `accountId` (optional) scopes the whole summary — balances, monthly trend,
+    // year totals and category breakdowns — to one account. getMonthSummary
+    // also proves the caller owns that account and picks the display currency.
+    // The shown month uses the same month summary as the Transactions page, so
+    // both agree; today's summary also supplies the current balance.
+    const [overview, todaySummary, focusSummary] = await Promise.all([
+      this.repo.overview(ctx.userId, ranges, yearToDate, focus, accountId),
+      transactionService.getMonthSummary(ctx, thisYear, thisMonth, accountId),
+      showsToday ? Promise.resolve(null) : transactionService.getMonthSummary(ctx, year, month, accountId),
+    ]);
+    const shownSummary = focusSummary ?? todaySummary;
+
+    const converter = await fxService.converter(todaySummary.currency, [
       ...overview.months.flatMap((m) => m.totals.map((row) => row.currency)),
       ...overview.categoryBreakdown.map((row) => row.currency),
       ...overview.yearToDateCategoryBreakdown.map((row) => row.currency),
@@ -46,16 +71,11 @@ export class DashboardService {
     const sumOf = (rows: DashboardTypeTotal[], types: string[]) =>
       converter.sumUnits(rows.filter((row) => types.includes(row.type)));
 
-    const currentKey = ranges.at(-1)?.key;
+    const todayKey = monthKey(thisYear, thisMonth);
     const monthly: DashboardMonthDTO[] = overview.months.map((m) => {
-      if (m.key === currentKey) {
-        return {
-          key: m.key,
-          label: m.label,
-          income: currentSummary.income,
-          expense: currentSummary.expense,
-          net: currentSummary.net,
-        };
+      const exact = m.key === focus.key ? shownSummary : m.key === todayKey ? todaySummary : null;
+      if (exact) {
+        return { key: m.key, label: m.label, income: exact.income, expense: exact.expense, net: exact.net };
       }
       const income = sumOf(m.totals, incomeTypes);
       const expense = sumOf(m.totals, expenseTypes);
@@ -67,9 +87,9 @@ export class DashboardService {
         net: fromUnits(income - expense),
       };
     });
-    const current = monthly.at(-1);
-    // The month ranges tile January → end of this month, i.e. exactly the
-    // year-to-date window, so YTD is the sum of the monthly figures.
+    const shown = monthly[month];
+    // The month ranges tile the year-to-date window exactly, so the year's
+    // totals are the sum of the monthly figures.
     const ytdIncome = monthly.reduce((total, m) => total + toUnits(m.income), 0n);
     const ytdExpense = monthly.reduce((total, m) => total + toUnits(m.expense), 0n);
 
@@ -77,13 +97,16 @@ export class DashboardService {
     const yearToDateCategoryBreakdown = mergeCategoryTotals(overview.yearToDateCategoryBreakdown, converter);
 
     return {
-      totalBalance: currentSummary.currentBalance,
+      year,
+      month,
+      firstYear: Math.min(overview.firstActivity?.getUTCFullYear() ?? thisYear, thisYear),
+      totalBalance: todaySummary.currentBalance,
       accountCount: overview.accountCount,
-      currency: currentSummary.currency,
-      ratesAsOf: currentSummary.ratesAsOf ?? converter.ratesAsOf,
-      incomeThisMonth: current?.income ?? '0',
-      expenseThisMonth: current?.expense ?? '0',
-      netThisMonth: current?.net ?? '0',
+      currency: todaySummary.currency,
+      ratesAsOf: todaySummary.ratesAsOf ?? shownSummary.ratesAsOf ?? converter.ratesAsOf,
+      incomeThisMonth: shown?.income ?? '0',
+      expenseThisMonth: shown?.expense ?? '0',
+      netThisMonth: shown?.net ?? '0',
       yearToDate: {
         income: fromUnits(ytdIncome),
         expense: fromUnits(ytdExpense),
@@ -96,18 +119,20 @@ export class DashboardService {
   }
 }
 
-/** Current calendar year (UTC), January → present month. */
-function currentYearMonths(): MonthRange[] {
-  const now = new Date();
+/** January → `lastMonth` (0-based) of `year`, as UTC month windows. */
+function yearMonths(year: number, lastMonth: number): MonthRange[] {
   const ranges: MonthRange[] = [];
-  for (let month = 0; month <= now.getUTCMonth(); month++) {
-    const start = new Date(Date.UTC(now.getUTCFullYear(), month, 1));
-    const end = new Date(Date.UTC(now.getUTCFullYear(), month + 1, 1));
-    const key = `${start.getUTCFullYear()}-${String(start.getUTCMonth() + 1).padStart(2, '0')}`;
+  for (let month = 0; month <= lastMonth; month++) {
+    const start = new Date(Date.UTC(year, month, 1));
+    const end = new Date(Date.UTC(year, month + 1, 1));
     const label = start.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
-    ranges.push({ key, label, start, end });
+    ranges.push({ key: monthKey(year, month), label, start, end });
   }
   return ranges;
+}
+
+function monthKey(year: number, month: number): string {
+  return `${year}-${String(month + 1).padStart(2, '0')}`;
 }
 
 export const dashboardService = new DashboardService(dashboardRepository);

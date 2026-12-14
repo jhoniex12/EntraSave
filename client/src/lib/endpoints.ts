@@ -145,7 +145,9 @@ export const api = {
   },
 
   dashboard: {
-    summary: (input: { accountId?: string } = {}) => post<DashboardSummaryDTO>('/dashboard/summary', input),
+    /** `year` defaults to the current one; `month` (0-based) to the latest month shown. */
+    summary: (input: { accountId?: string; year?: number; month?: number } = {}) =>
+      post<DashboardSummaryDTO>('/dashboard/summary', input),
   },
 
   fx: {
