@@ -1,0 +1,3 @@
+# The iOS project is built on a Mac: keep Unix line endings in every checkout.
+* text=auto eol=lf
+*.png binary
