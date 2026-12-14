@@ -137,26 +137,35 @@ struct SignInView: View {
                 .disabled(pending)
             }
             if providers?.googleEnabled ?? false {
-                providerButton("Continue with Google", provider: .google)
+                providerButton("Continue with Google", logo: "GoogleLogo", provider: .google)
             }
             if providers?.facebookEnabled ?? false {
-                providerButton("Continue with Facebook", provider: .facebook)
+                providerButton("Continue with Facebook", logo: "FacebookLogo", provider: .facebook)
             }
         }
     }
 
-    private func providerButton(_ title: String, provider: SignInProvider) -> some View {
+    private func providerButton(_ title: String, logo: String, provider: SignInProvider) -> some View {
         Button {
             run { try await session.signIn(with: provider) }
         } label: {
-            Text(title)
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 50)
+            HStack(spacing: 10) {
+                Image(logo)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 20, height: 20)
+                    .accessibilityHidden(true)
+                Text(title).font(.headline)
+            }
+            .foregroundStyle(Color.esInk)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(Color.esCard, in: Capsule())
+            .overlay(Capsule().stroke(Color.esInk.opacity(0.18)))
+            .contentShape(Capsule())
         }
-        .buttonStyle(.bordered)
-        .tint(Color.esInk)
-        .clipShape(Capsule())
+        .buttonStyle(.plain)
         .disabled(pending)
+        .opacity(pending ? 0.6 : 1)
     }
 
     private func handleApple(_ result: Result<ASAuthorization, Error>) {

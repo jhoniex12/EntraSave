@@ -8,6 +8,7 @@ struct MoreView: View {
     @State private var savingCurrency = false
     @State private var error: String?
     @State private var confirmSignOut = false
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system.rawValue
 
     var body: some View {
         NavigationStack {
@@ -30,6 +31,14 @@ struct MoreView: View {
                             .padding(.vertical, 4)
                         }
     
+                        Section("Appearance") {
+                            Picker("Appearance", selection: $appearance) {
+                                ForEach(Appearance.allCases) { Text($0.label).tag($0.rawValue) }
+                            }
+                            .pickerStyle(.segmented)
+                            .onChange(of: appearance) { Haptics.tap() }
+                        }
+
                         Section {
                             Picker("Base currency", selection: $currency) {
                                 ForEach(Currencies.all, id: \.code) { Text("\($0.code) · \($0.name)").tag($0.code) }

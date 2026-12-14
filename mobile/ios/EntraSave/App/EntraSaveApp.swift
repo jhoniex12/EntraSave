@@ -31,14 +31,42 @@ struct EntraSaveApp: App {
 struct RootView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AppData.self) private var data
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system.rawValue
+    /// The animated splash stays at least this long, so it never just flickers.
+    @State private var splashing = true
+    private static let minimumSplash: Duration = .milliseconds(1300)
 
     var body: some View {
+        ZStack {
+            content
+            if splashing {
+                SplashView()
+                    .transition(.opacity.combined(with: .scale(scale: 1.04)))
+                    .zIndex(1)
+            }
+        }
+        .animation(.easeOut(duration: 0.45), value: splashing)
+        .onAppear { Appearance.apply(appearance) }
+        .onChange(of: appearance) { Appearance.apply(appearance) }
+        .task {
+            let clock = ContinuousClock()
+            let start = clock.now
+            await session.bootstrap()
+            let remaining = Self.minimumSplash - (clock.now - start)
+            if remaining > .zero { try? await Task.sleep(for: remaining) }
+            splashing = false
+        }
+        .onChange(of: session.user == nil) { _, signedOut in
+            if signedOut { data.reset() }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         Group {
             switch session.state {
             case .loading:
-                ProgressView().controlSize(.large)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.esPage)
+                Color("LaunchBackground").ignoresSafeArea()
             case .unreachable:
                 MessageView(
                     title: "You're offline",
@@ -54,10 +82,6 @@ struct RootView: View {
             }
         }
         .animation(.default, value: session.state)
-        .task { await session.bootstrap() }
-        .onChange(of: session.user == nil) { _, signedOut in
-            if signedOut { data.reset() }
-        }
     }
 }
 
