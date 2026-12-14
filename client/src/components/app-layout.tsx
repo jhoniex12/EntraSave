@@ -57,10 +57,11 @@ export function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
   // Dashboards grow with the screen (more room, never a narrow column floating
-  // in white space); forms and content pages stay at a readable width.
+  // in white space); the calendar widens on desktop to fit its notes column;
+  // forms and content pages stay at a readable width.
   const width = pathname === '/dashboard'
     ? 'max-w-5xl xl:max-w-7xl min-[1800px]:max-w-[1640px]'
-    : 'max-w-5xl';
+    : pathname === '/calendar' ? 'max-w-5xl lg:max-w-7xl' : 'max-w-5xl';
 
   useEffect(() => {
     document.title = `${PAGE_TITLES[pathname] ?? 'EntraSave'} | EntraSave`;

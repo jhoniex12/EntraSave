@@ -218,48 +218,53 @@ export function CalendarPage() {
       {notesError && <p role="alert" className="rounded-xl bg-down/10 px-4 py-3 text-sm text-down">{notesError}</p>}
       {truncated && <p className="rounded-xl bg-warn/10 px-4 py-3 text-sm text-ink-2">This month has more transactions than the calendar can show. Filter by account to see them all.</p>}
 
-      <section className="overflow-hidden rounded-[20px] border border-line bg-card shadow-panel" aria-label={`${MONTHS[month]} ${year}`}>
-        <div className="grid grid-cols-7 border-b border-line bg-soft/60">
-          {WEEKDAYS.map((name) => (
-            <div key={name} className="px-1 py-2 text-center text-[11px] font-semibold uppercase tracking-wide text-muted sm:px-2 sm:text-left">
-              <span className="sm:hidden">{name.charAt(0)}</span>
-              <span className="hidden sm:inline">{name}</span>
+      {/* Desktop: the month grid with the notes beside it; smaller screens stack them. */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <div className="min-w-0 space-y-6">
+          <section className="overflow-hidden rounded-[20px] border border-line bg-card shadow-panel" aria-label={`${MONTHS[month]} ${year}`}>
+            <div className="grid grid-cols-7 border-b border-line bg-soft/60">
+              {WEEKDAYS.map((name) => (
+                <div key={name} className="px-1 py-2 text-center text-[11px] font-semibold uppercase tracking-wide text-muted sm:px-2 sm:text-left">
+                  <span className="sm:hidden">{name.charAt(0)}</span>
+                  <span className="hidden sm:inline">{name}</span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-7">
-          {cells.map((cell, index) => {
-            const borders = `${index % 7 === 6 ? '' : 'border-r'} ${index >= cells.length - 7 ? '' : 'border-b'} border-line`;
-            if (!cell.inMonth) {
-              return <div key={cell.key} aria-hidden className={`min-h-16 bg-soft/40 p-1.5 sm:min-h-32 sm:p-2 ${borders}`}><span className="text-xs text-muted/60">{cell.date}</span></div>;
-            }
-            return (
-              <DayCell
-                key={cell.key}
-                cell={cell}
-                day={days.get(cell.key)}
-                notes={notesByDay.get(cell.key) ?? []}
-                isToday={cell.key === todayKey}
-                isFuture={cell.key > todayKey}
-                loading={loading}
-                borders={borders}
-                describe={describe}
-                onOpen={() => setOpenDay(cell.key)}
-              />
-            );
-          })}
-        </div>
-      </section>
+            <div className="grid grid-cols-7">
+              {cells.map((cell, index) => {
+                const borders = `${index % 7 === 6 ? '' : 'border-r'} ${index >= cells.length - 7 ? '' : 'border-b'} border-line`;
+                if (!cell.inMonth) {
+                  return <div key={cell.key} aria-hidden className={`min-h-16 bg-soft/40 p-1.5 sm:min-h-32 sm:p-2 ${borders}`}><span className="text-xs text-muted/60">{cell.date}</span></div>;
+                }
+                return (
+                  <DayCell
+                    key={cell.key}
+                    cell={cell}
+                    day={days.get(cell.key)}
+                    notes={notesByDay.get(cell.key) ?? []}
+                    isToday={cell.key === todayKey}
+                    isFuture={cell.key > todayKey}
+                    loading={loading}
+                    borders={borders}
+                    describe={describe}
+                    onOpen={() => setOpenDay(cell.key)}
+                  />
+                );
+              })}
+            </div>
+          </section>
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-xs text-muted">
-        <Legend className="bg-warn" label="Note" />
-        <Legend className="bg-money" label="Income" />
-        <Legend className="bg-down" label="Expense" />
-        <Legend className="bg-ink-2/50" label="Transfer" />
-        <span>Day totals are shown in each transaction's own currency.</span>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-xs text-muted">
+            <Legend className="bg-warn" label="Note" />
+            <Legend className="bg-money" label="Income" />
+            <Legend className="bg-down" label="Expense" />
+            <Legend className="bg-ink-2/50" label="Transfer" />
+            <span>Day totals are shown in each transaction's own currency.</span>
+          </div>
+        </div>
+
+        <NotesPanel notes={notes} month={month} onOpen={setOpenDay} onToggleDone={toggleDone} />
       </div>
-
-      <NotesPanel notes={notes} month={month} onOpen={setOpenDay} onToggleDone={toggleDone} />
 
       {selected && (
         <DayDialog
@@ -349,7 +354,10 @@ function DayCell({ cell, day, notes, isToday, isFuture, loading, borders, descri
   );
 }
 
-/** The month's notes as a list: the readable view on phones, where cells show dots. */
+/**
+ * The month's notes as a list: beside the calendar on desktop, below it on
+ * smaller screens (the readable view on phones, where cells show dots).
+ */
 function NotesPanel({ notes, month, onOpen, onToggleDone }: { notes: NoteOccurrenceDTO[]; month: number; onOpen: (day: string) => void; onToggleDone: (note: NoteOccurrenceDTO) => void }) {
   return (
     <section className="rounded-[20px] border border-line bg-card shadow-panel">
@@ -371,7 +379,8 @@ function NotesPanel({ notes, month, onOpen, onToggleDone }: { notes: NoteOccurre
                   <span className={`block truncate text-sm font-medium ${note.done ? 'text-muted line-through' : 'text-ink'}`}>{note.title}</span>
                   {note.details && <span className={`block truncate text-[13px] text-muted ${note.done ? 'line-through' : ''}`}>{note.details}</span>}
                 </span>
-                {note.repeat === 'MONTHLY' && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warn/15 px-2 py-0.5 text-[11px] font-semibold text-ink-2"><RepeatIcon className="size-3 text-warn" />Monthly</span>}
+                {/* In the narrow desktop column the badge shrinks to its icon. */}
+                {note.repeat === 'MONTHLY' && <span title="Repeats monthly" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warn/15 px-2 py-0.5 text-[11px] font-semibold text-ink-2 lg:px-1.5"><RepeatIcon className="size-3 text-warn" /><span className="lg:sr-only">Monthly</span></span>}
               </button>
             </li>
           ))}
@@ -381,7 +390,8 @@ function NotesPanel({ notes, month, onOpen, onToggleDone }: { notes: NoteOccurre
   );
 }
 
-type DialogMode = { kind: 'view' } | { kind: 'new' } | { kind: 'edit'; note: NoteOccurrenceDTO } | { kind: 'delete'; note: NoteOccurrenceDTO };
+type NoteDraft = { title: string; details: string };
+type DialogMode = { kind: 'view' } | { kind: 'new'; draft?: NoteDraft } | { kind: 'edit'; note: NoteOccurrenceDTO } | { kind: 'delete'; note: NoteOccurrenceDTO };
 
 function DayDialog({ day, notes, describe, accountId, onToggleDone, onNotesChanged, onClose }: {
   day: Day;
@@ -413,7 +423,7 @@ function DayDialog({ day, notes, describe, accountId, onToggleDone, onNotesChang
   if (mode.kind === 'new' || mode.kind === 'edit') {
     return (
       <Modal title={mode.kind === 'new' ? 'New note' : 'Edit note'} subtitle={title} onClose={onClose}>
-        <NoteForm day={day.key} note={mode.kind === 'edit' ? mode.note : undefined} onCancel={() => setMode({ kind: 'view' })} onSaved={saved} />
+        <NoteForm day={day.key} note={mode.kind === 'edit' ? mode.note : undefined} draft={mode.kind === 'new' ? mode.draft : undefined} onCancel={() => setMode({ kind: 'view' })} onSaved={saved} />
       </Modal>
     );
   }
@@ -501,6 +511,16 @@ function DayDialog({ day, notes, describe, accountId, onToggleDone, onNotesChang
                           ))}
                         </dl>
                         {v.notes && <p className="mt-2 whitespace-pre-wrap break-words rounded-xl bg-soft px-3 py-2 text-[13px] text-ink-2">{v.notes}</p>}
+                        <div className="mt-1 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setMode({ kind: 'new', draft: noteDraft(v) })}
+                            aria-label={`Add ${v.title} as a note`}
+                            className="-mr-2 inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-ink-2 hover:bg-warn/15"
+                          >
+                            <NoteIcon className="size-3.5 text-warn" />Add as note
+                          </button>
+                        </div>
                       </div>
                     </li>
                   );
@@ -520,16 +540,18 @@ function DayDialog({ day, notes, describe, accountId, onToggleDone, onNotesChang
 
 const inputClass = 'mt-1.5 block min-h-11 w-full rounded-xl border border-line-strong bg-card px-3 text-sm text-ink outline-none focus:border-money focus:ring-2 focus:ring-money/20';
 
-function NoteForm({ day, note, onCancel, onSaved }: {
+function NoteForm({ day, note, draft, onCancel, onSaved }: {
   day: string;
   note?: NoteOccurrenceDTO;
+  /** Starting text for a new note, e.g. copied from one of the day's transactions. */
+  draft?: NoteDraft;
   onCancel: () => void;
   onSaved: () => Promise<void>;
 }) {
   // Editing a monthly reminder edits the whole series, so its date is the start date.
   const [date, setDate] = useState(note ? note.startDate : day);
-  const [title, setTitle] = useState(note?.title ?? '');
-  const [details, setDetails] = useState(note?.details ?? '');
+  const [title, setTitle] = useState(note?.title ?? draft?.title ?? '');
+  const [details, setDetails] = useState(note?.details ?? draft?.details ?? '');
   const [monthly, setMonthly] = useState(note?.repeat === 'MONTHLY');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -636,6 +658,19 @@ interface EntryView {
 const DOT: Record<Tone | 'note', string> = { note: 'bg-warn', income: 'bg-money', expense: 'bg-down', transfer: 'bg-ink-2/50' };
 const CHIP: Record<Tone, string> = { income: 'bg-money/10 text-money', expense: 'bg-down/10 text-down', transfer: 'bg-soft text-ink-2' };
 const AMOUNT: Record<Tone, string> = { income: 'text-money', expense: 'text-down', transfer: 'text-ink-2' };
+
+/**
+ * A new note's starting text from a transaction: its name as the title, and its
+ * amount, category/accounts and notes as the details. Lengths match the form's
+ * limits; the user can edit everything before saving.
+ */
+function noteDraft(v: EntryView): NoteDraft {
+  const facts = v.details
+    .filter(([term]) => term !== 'Type' && term !== 'Time')
+    .map(([term, value]) => (term === 'From' ? `from ${value}` : term === 'To' ? `to ${value}` : term === 'Received' ? `received ${value}` : value));
+  const details = [[v.amount, ...facts].join(' · '), v.notes?.trim()].filter(Boolean).join('\n');
+  return { title: v.title.slice(0, 120), details: details.slice(0, 1000) };
+}
 
 function repeatLabel(note: NoteOccurrenceDTO): string {
   if (note.repeat !== 'MONTHLY') return 'One-off note';
