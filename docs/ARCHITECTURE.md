@@ -369,13 +369,15 @@ incompatible budget.
 
 ### Calendar and notes
 
-`/calendar` shows a month grid (Sunday first). Transactions come from
+`/calendar` shows a month grid (Monday first). Transactions come from
 `POST /transactions/month`, paged through every cursor up to 20 pages, and are
 grouped by their stored UTC date. Transfers show once per `transferId`; day
 totals stay per currency and leave transfers out. Selecting a day opens a dialog
 with the day's notes and the full detail of its transactions. Transactions are
 added in place with the shared Add Transaction dialog: from a day it starts on
-that date and returns to the day afterwards, and the month reloads on save.
+that date and returns to the day afterwards; from the page header or the mobile
+add button it starts on the last day tapped in the month on screen (else today).
+The month reloads on save.
 
 Notes (`POST /notes/list|create|update|delete|done`, permissions `notes.read`
 and `notes.write`) are pinned to a day. `/notes/list` takes a zero-based month and

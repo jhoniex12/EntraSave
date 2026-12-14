@@ -10,7 +10,8 @@ import { formatMoney, formatMoneyShort, formatRateDate } from '@/lib/format';
 import type { AccountDTO, CategoryDTO, MonthResponse, NoteOccurrenceDTO, TransactionDTO } from '@/lib/types';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// Weeks start on Monday.
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONEY_SCALE = 10_000n;
 /**
  * The month endpoint pages at 100 rows; stop after this many pages (2,000 rows)
@@ -70,6 +71,15 @@ export function CalendarPage() {
   // page: `day` presets its date, `reopen` returns to that day's dialog after.
   const [adding, setAdding] = useState<{ day?: string; reopen: boolean } | null>(null);
   const [reload, setReload] = useState(0);
+  // The last day tapped. "+ Add transaction" (header or mobile +) starts on it
+  // while it is in the month on screen, otherwise on today in the current month.
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
+  const addDay = pickedDay?.startsWith(monthPrefix) ? pickedDay : todayKey.startsWith(monthPrefix) ? todayKey : undefined;
+  function openDayAt(key: string) {
+    setOpenDay(key);
+    setPickedDay(key);
+  }
 
   useEffect(() => {
     // Archived accounts are included so transfers to them still have a name.
@@ -156,9 +166,9 @@ export function CalendarPage() {
   useEffect(() => {
     if (searchParams.get('add') !== '1') return;
     setOpenDay(null);
-    setAdding({ reopen: false });
+    setAdding({ day: addDay, reopen: false });
     setSearchParams(monthQuery(), { replace: true });
-  }, [searchParams, setSearchParams, monthQuery]);
+  }, [searchParams, setSearchParams, monthQuery, addDay]);
 
   useEffect(() => {
     setSearchParams(monthQuery(), { replace: true });
@@ -206,7 +216,7 @@ export function CalendarPage() {
       <PageHeader
         title="Calendar"
         description="See what happened each day and keep notes and reminders. Select a day for the details."
-        action={<button type="button" onClick={() => setAdding({ day: isCurrentMonth ? todayKey : undefined, reopen: false })} disabled={activeAccounts.length === 0} className={primaryAction}>+ Add transaction</button>}
+        action={<button type="button" onClick={() => setAdding({ day: addDay, reopen: false })} disabled={activeAccounts.length === 0} className={primaryAction}>+ Add transaction</button>}
       />
 
       <section className="rounded-[20px] border border-line bg-card p-3 shadow-panel sm:p-4">
@@ -273,7 +283,7 @@ export function CalendarPage() {
                     loading={loading}
                     borders={borders}
                     describe={describe}
-                    onOpen={() => setOpenDay(cell.key)}
+                    onOpen={() => openDayAt(cell.key)}
                   />
                 );
               })}
@@ -289,7 +299,7 @@ export function CalendarPage() {
           </div>
         </div>
 
-        <NotesPanel notes={notes} month={month} onOpen={setOpenDay} onToggleDone={toggleDone} />
+        <NotesPanel notes={notes} month={month} onOpen={openDayAt} onToggleDone={toggleDone} />
       </div>
 
       {selected && (
@@ -837,12 +847,13 @@ interface Cell {
   inMonth: boolean;
 }
 
-/** Whole weeks (Sunday first) covering the month, padded with neighbouring days. */
+/** Whole weeks (Monday first) covering the month, padded with neighbouring days. */
 function monthCells(year: number, month: number): Cell[] {
-  const first = new Date(Date.UTC(year, month, 1));
-  const start = new Date(Date.UTC(year, month, 1 - first.getUTCDay()));
+  // Days between the Monday that starts the first week and the 1st (0 to 6).
+  const lead = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
+  const start = new Date(Date.UTC(year, month, 1 - lead));
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const total = Math.ceil((first.getUTCDay() + daysInMonth) / 7) * 7;
+  const total = Math.ceil((lead + daysInMonth) / 7) * 7;
   return Array.from({ length: total }, (_, i) => {
     const d = new Date(start.getTime() + i * 86_400_000);
     return {
