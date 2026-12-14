@@ -9,6 +9,7 @@ EntraSave runs in any modern browser on desktop and mobile. It is operated from 
 - Accounts: cash, savings and other accounts, each with an opening balance and its own currency. Accounts can be archived or deleted.
 - Transactions: income and expenses with categories, descriptions and notes, plus transfers between accounts, including across currencies.
 - Budgets: a monthly spending limit per expense category, with alerts when spending is near or over the limit.
+- Calendar: each day's income, expenses and transfers on a month grid, plus notes and monthly reminders shown in the app.
 - Multiple currencies: totals are estimated in a base currency the user chooses, using European Central Bank reference rates.
 - Dashboard: monthly and yearly income, expenses and net, a category breakdown, a trend for the current year and recent activity.
 - Password vault: website logins encrypted in the browser and unlocked with a 6-digit PIN, with lockout after repeated wrong PINs.

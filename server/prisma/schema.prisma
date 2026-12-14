@@ -45,6 +45,7 @@ model User {
   budgets         Budget[]
   vaultKey        VaultKey?
   vaultItems      VaultItem[]
+  calendarNotes   CalendarNote[]
   auditLogs       AuditLog[]       @relation("ActorAudit")
 
   @@index([status])
@@ -260,6 +261,26 @@ model VaultItem {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+// ─────────────────────────── Calendar ───────────────────────────
+
+// A note or reminder pinned to a day of the calendar. MONTHLY notes repeat on
+// the same day-of-month from `date` onward (the last day in shorter months).
+// Deleted outright: nothing else references a note.
+model CalendarNote {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @db.Date
+  title     String   @db.NVarChar(120)
+  details   String?  @db.NVarChar(1000)
+  repeat    String   @default("NONE") // NONE | MONTHLY
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
 }
 
 // ─────────────────────────── Platform ───────────────────────────

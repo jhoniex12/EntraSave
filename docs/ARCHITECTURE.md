@@ -99,8 +99,7 @@ Authenticated routes are nested under `AppLayout`:
 - `/dashboard`
 - `/accounts`
 - `/transactions`
-- `/calendar` (month grid built from `POST /transactions/month`, paging through
-  every cursor; day totals stay per currency and exclude transfers)
+- `/calendar` (transactions and notes by day; see Calendar and notes)
 - `/budgets`
 - `/settings`, `/settings/currency`, `/settings/appearance`,
   `/settings/categories`, `/settings/budget`
@@ -209,7 +208,8 @@ light and a dark value each, and exposed to Tailwind in `tailwind.config.ts`
 9. not-found and final error handling.
 
 The API router mounts auth/OAuth, accounts, transactions, categories, budgets,
-monthly balances, dashboard, users, exchange rates, and the password vault.
+monthly balances, dashboard, users, exchange rates, the password vault, and
+calendar notes.
 
 ### Layering
 
@@ -305,6 +305,9 @@ Row ownership is enforced independently in repository predicates using
 - `Budget`: reusable monthly limit for an expense category.
 - `MonthlyBalance`: optional user-set starting balance for a zero-based
   year/month pair.
+- `CalendarNote`: a user's note or reminder on a `DATE` day: a title, optional
+  `details`, and `repeat` (`NONE` or `MONTHLY`). Deleted outright; nothing
+  references it.
 
 ### Password vault
 
@@ -358,6 +361,22 @@ may have a monthly budget, set in the base currency. Budget status is SAFE, NEAR
 or OVER based on monthly expense aggregation, with spending in other currencies
 converted at estimated rates. Changing a budgeted category to income clears the
 incompatible budget.
+
+### Calendar and notes
+
+`/calendar` shows a month grid (Sunday first). Transactions come from
+`POST /transactions/month`, paged through every cursor up to 20 pages, and are
+grouped by their stored UTC date. Transfers show once per `transferId`; day
+totals stay per currency and leave transfers out. Selecting a day opens a dialog
+with the day's notes and the full detail of its transactions.
+
+Notes (`POST /notes/list|create|update|delete`, permissions `notes.read` and
+`notes.write`) are pinned to a day. `/notes/list` takes a zero-based month and
+returns each note's occurrence in it: a `MONTHLY` note falls on its start day of
+the month, or on the last day of shorter months. Editing or deleting a monthly
+note changes the whole series. Notes appear only in the app: nothing is emailed
+or pushed. Audit records hold the note id, never its text. A user can keep up
+to 2,000 notes.
 
 ### Dashboard
 
@@ -459,6 +478,7 @@ Important indexes include:
 - budget owner/period and owner/category/period uniqueness;
 - monthly-balance owner/year/month uniqueness;
 - vault item owner/creation time;
+- calendar note owner/date;
 - audit actor/target/action with time.
 
 Dashboard and budget reporting use database aggregates/grouping rather than

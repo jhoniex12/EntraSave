@@ -18,6 +18,8 @@ const PERMISSIONS = [
   'budgets.write',
   'vault.read',
   'vault.write',
+  'notes.read',
+  'notes.write',
   'admin.dashboard.read',
   'admin.users.read',
   'admin.users.write',
@@ -42,6 +44,8 @@ const ROLES: Record<string, { name: string; permissions: string[] }> = {
       'budgets.write',
       'vault.read',
       'vault.write',
+      'notes.read',
+      'notes.write',
     ],
   },
   SUPPORT: {

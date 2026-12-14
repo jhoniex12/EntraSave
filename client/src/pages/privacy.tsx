@@ -40,6 +40,7 @@ export function PrivacyPage() {
           <li>Accounts: name, type, currency, opening balance and whether the account is archived.</li>
           <li>Transactions and transfers: amount, currency, date, account, category, description and notes.</li>
           <li>Categories, monthly budgets and any starting balances you set for a month.</li>
+          <li>Calendar notes and reminders: the date, title, optional details and whether the note repeats monthly.</li>
         </LegalList>
 
         <LegalSubheading>Password vault</LegalSubheading>
@@ -119,7 +120,7 @@ export function PrivacyPage() {
       <LegalSection title="How long we keep it">
         <LegalList>
           <li>We keep your account and records while your account is open.</li>
-          <li>Some records you delete in the app, such as transactions and accounts, disappear from your view straight away but stay in our database marked as deleted until your EntraSave account is deleted. Password vault entries you delete are removed immediately.</li>
+          <li>Some records you delete in the app, such as transactions and accounts, disappear from your view straight away but stay in our database marked as deleted until your EntraSave account is deleted. Password vault entries and calendar notes you delete are removed immediately.</li>
           <li>When your EntraSave account is deleted, we delete or anonymise your account and records within 30 days, unless the law requires us to keep something longer. Copies in backups are overwritten in the normal backup cycle.</li>
           <li>Security records are kept only as long as needed to protect the service and investigate misuse.</li>
         </LegalList>

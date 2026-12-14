@@ -10,6 +10,7 @@ import { dashboardRoutes } from '@/routes/dashboard.routes';
 import { userRoutes } from '@/routes/user.routes';
 import { fxRoutes } from '@/routes/fx.routes';
 import { vaultRoutes } from '@/routes/vault.routes';
+import { noteRoutes } from '@/routes/note.routes';
 
 /**
  * The single `/api` surface (docs/ARCHITECTURE.md §1, §8). Each feature mounts
@@ -32,3 +33,4 @@ apiRouter.use('/dashboard', dashboardRoutes);
 apiRouter.use('/users', userRoutes);
 apiRouter.use('/fx', fxRoutes);
 apiRouter.use('/vault', vaultRoutes);
+apiRouter.use('/notes', noteRoutes);

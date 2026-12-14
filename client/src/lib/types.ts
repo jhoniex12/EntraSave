@@ -129,6 +129,24 @@ export interface TransactionDTO {
   updatedAt: string;
 }
 
+/** A calendar note or reminder. MONTHLY notes repeat on the same day each month. */
+export interface NoteDTO {
+  id: string;
+  title: string;
+  details: string | null;
+  repeat: 'NONE' | 'MONTHLY';
+  /** "YYYY-MM-DD": the note's day, or the first day a MONTHLY note repeats from. */
+  startDate: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A note as it falls in a requested month. */
+export interface NoteOccurrenceDTO extends NoteDTO {
+  /** "YYYY-MM-DD" day of this occurrence. */
+  date: string;
+}
+
 export interface Page<T> {
   items: T[];
   nextCursor: string | null;

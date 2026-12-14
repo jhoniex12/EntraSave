@@ -10,6 +10,8 @@ import type {
   FxConversionDTO,
   FxRatesDTO,
   MonthResponse,
+  NoteDTO,
+  NoteOccurrenceDTO,
   Page,
   TransactionDTO,
   UserProfileDTO,
@@ -118,6 +120,16 @@ export const api = {
       post<BudgetDTO>('/budgets/set', input),
     remove: (categoryId: string) =>
       post<{ categoryId: string }>('/budgets/delete', { categoryId }),
+  },
+
+  notes: {
+    /** Occurrences in one month; `month` is 0-based. */
+    list: (input: { year: number; month: number }) => post<NoteOccurrenceDTO[]>('/notes/list', input),
+    create: (input: { date: string; title: string; details?: string; repeat: 'NONE' | 'MONTHLY' }) =>
+      post<NoteDTO>('/notes/create', input),
+    update: (input: { id: string; date?: string; title?: string; details?: string | null; repeat?: 'NONE' | 'MONTHLY' }) =>
+      post<NoteDTO>('/notes/update', input),
+    remove: (id: string) => post<{ id: string }>('/notes/delete', { id }),
   },
 
   balances: {

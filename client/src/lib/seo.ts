@@ -12,8 +12,8 @@ export const SUPPORT_EMAIL = 'support@entrasave.com';
 export const OG_IMAGE = `${SITE_URL}/og-image.png`;
 
 /** Date the legal pages were last revised. Shown on each page and used as the sitemap lastmod. */
-export const LEGAL_UPDATED_ISO = '2026-12-13';
-export const LEGAL_UPDATED = '13 December 2026';
+export const LEGAL_UPDATED_ISO = '2026-12-14';
+export const LEGAL_UPDATED = '14 December 2026';
 
 export type PublicPath = '/' | '/privacy' | '/terms' | '/cookies' | '/data-deletion';
 

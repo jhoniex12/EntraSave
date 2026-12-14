@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader, Skeleton, primaryAction } from '@/components/ui';
 import { Modal } from '@/components/modal';
@@ -6,7 +6,7 @@ import { useAuth } from '@/auth/auth-context';
 import { ApiError } from '@/lib/api';
 import { api } from '@/lib/endpoints';
 import { formatMoney, formatMoneyShort, formatRateDate } from '@/lib/format';
-import type { AccountDTO, CategoryDTO, MonthResponse, TransactionDTO } from '@/lib/types';
+import type { AccountDTO, CategoryDTO, MonthResponse, NoteOccurrenceDTO, TransactionDTO } from '@/lib/types';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -16,7 +16,7 @@ const MONEY_SCALE = 10_000n;
  * to stay well inside its 120-requests-a-minute rate limit.
  */
 const MAX_PAGES = 20;
-/** Entries listed inside a desktop day cell before "+N more". */
+/** Lines listed inside a desktop day cell (notes first) before "+N more". */
 const CELL_PREVIEW = 3;
 
 /**
@@ -37,8 +37,9 @@ interface Day {
 }
 
 /**
- * Month calendar of everything recorded on each day. Selecting a day opens a
- * dialog with the full detail of its transactions and transfers.
+ * Month calendar of everything recorded on each day, plus the user's notes and
+ * monthly reminders. Selecting a day opens a dialog with the full detail of its
+ * notes, transactions and transfers, where notes can be added and edited.
  *
  * Dates follow the app's wall-clock model: a transaction belongs to the day its
  * stored UTC date says, which is the date the user typed.
@@ -58,9 +59,11 @@ export function CalendarPage() {
   const [categories, setCategories] = useState<CategoryDTO[]>([]);
   const [summary, setSummary] = useState<MonthResponse | null>(null);
   const [items, setItems] = useState<TransactionDTO[]>([]);
+  const [notes, setNotes] = useState<NoteOccurrenceDTO[]>([]);
   const [truncated, setTruncated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notesError, setNotesError] = useState<string | null>(null);
   const [openDay, setOpenDay] = useState<string | null>(null);
 
   useEffect(() => {
@@ -101,6 +104,19 @@ export function CalendarPage() {
     return () => { cancelled = true; };
   }, [year, month, accountId]);
 
+  // Notes are not tied to an account, so they reload on month change only.
+  const loadNotes = useCallback(async () => {
+    setNotesError(null);
+    try {
+      setNotes(await api.notes.list({ year, month }));
+    } catch (err) {
+      setNotes([]);
+      setNotesError(err instanceof ApiError ? err.message : 'Failed to load notes.');
+    }
+  }, [year, month]);
+
+  useEffect(() => { void loadNotes(); }, [loadNotes]);
+
   useEffect(() => {
     const next = new URLSearchParams();
     next.set('month', `${year}-${String(month + 1).padStart(2, '0')}`);
@@ -111,6 +127,11 @@ export function CalendarPage() {
   const accountName = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts]);
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const days = useMemo(() => groupByDay(items), [items]);
+  const notesByDay = useMemo(() => {
+    const map = new Map<string, NoteOccurrenceDTO[]>();
+    for (const note of notes) map.set(note.date, [...(map.get(note.date) ?? []), note]);
+    return map;
+  }, [notes]);
   const cells = useMemo(() => monthCells(year, month), [year, month]);
   const currency = summary?.currency ?? baseCurrency;
   const activeDays = days.size;
@@ -136,7 +157,7 @@ export function CalendarPage() {
     <div className="space-y-6 pb-10">
       <PageHeader
         title="Calendar"
-        description="See what happened each day. Select a day for the full details."
+        description="See what happened each day and keep notes and reminders. Select a day for the details."
         action={<Link to="/transactions?add=1" className={primaryAction}>+ Add transaction</Link>}
       />
 
@@ -166,11 +187,13 @@ export function CalendarPage() {
         </div>
         <p className="mt-2 px-1 text-[11px] text-muted sm:text-xs">
           {loading ? 'Loading…' : `${entryCount} transaction${entryCount === 1 ? '' : 's'} on ${activeDays} day${activeDays === 1 ? '' : 's'}`}
+          {notes.length > 0 && ` · ${notes.length} note${notes.length === 1 ? '' : 's'}`}
           {summary?.ratesAsOf && ` · Month totals in ${currency}, other currencies estimated at rates from ${formatRateDate(summary.ratesAsOf)}.`}
         </p>
       </section>
 
       {error && <p role="alert" className="rounded-xl bg-down/10 px-4 py-3 text-sm text-down">{error}</p>}
+      {notesError && <p role="alert" className="rounded-xl bg-down/10 px-4 py-3 text-sm text-down">{notesError}</p>}
       {truncated && <p className="rounded-xl bg-warn/10 px-4 py-3 text-sm text-ink-2">This month has more transactions than the calendar can show. Filter by account to see them all.</p>}
 
       <section className="overflow-hidden rounded-[20px] border border-line bg-card shadow-panel" aria-label={`${MONTHS[month]} ${year}`}>
@@ -193,6 +216,7 @@ export function CalendarPage() {
                 key={cell.key}
                 cell={cell}
                 day={days.get(cell.key)}
+                notes={notesByDay.get(cell.key) ?? []}
                 isToday={cell.key === todayKey}
                 isFuture={cell.key > todayKey}
                 loading={loading}
@@ -206,17 +230,22 @@ export function CalendarPage() {
       </section>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-xs text-muted">
+        <Legend className="bg-warn" label="Note" />
         <Legend className="bg-money" label="Income" />
         <Legend className="bg-down" label="Expense" />
         <Legend className="bg-ink-2/50" label="Transfer" />
         <span>Day totals are shown in each transaction's own currency.</span>
       </div>
 
+      <NotesPanel notes={notes} month={month} onOpen={setOpenDay} />
+
       {selected && (
         <DayDialog
           day={selected}
+          notes={notesByDay.get(selected.key) ?? []}
           describe={describe}
           accountId={accountId}
+          onNotesChanged={loadNotes}
           onClose={() => setOpenDay(null)}
         />
       )}
@@ -224,9 +253,10 @@ export function CalendarPage() {
   );
 }
 
-function DayCell({ cell, day, isToday, isFuture, loading, borders, describe, onOpen }: {
+function DayCell({ cell, day, notes, isToday, isFuture, loading, borders, describe, onOpen }: {
   cell: Cell;
   day: Day | undefined;
+  notes: NoteOccurrenceDTO[];
   isToday: boolean;
   isFuture: boolean;
   loading: boolean;
@@ -238,8 +268,15 @@ function DayCell({ cell, day, isToday, isFuture, loading, borders, describe, onO
   const totals = day ? [...day.totals] : [];
   const single = totals.length === 1 ? totals[0] : undefined;
   const net = single ? single[1].income - single[1].expense : 0n;
-  const views = entries.map(describe);
-  const label = `${cell.date} ${MONTHS[cell.month]}${entries.length ? `, ${entries.length} item${entries.length === 1 ? '' : 's'}` : ', nothing recorded'}`;
+  const lines: Array<{ tone: Tone | 'note'; title: string; repeat?: boolean }> = [
+    ...notes.map((n) => ({ tone: 'note' as const, title: n.title, repeat: n.repeat === 'MONTHLY' })),
+    ...entries.map(describe),
+  ];
+  const parts = [
+    notes.length ? `${notes.length} note${notes.length === 1 ? '' : 's'}` : '',
+    entries.length ? `${entries.length} item${entries.length === 1 ? '' : 's'}` : '',
+  ].filter(Boolean);
+  const label = `${cell.date} ${MONTHS[cell.month]}, ${parts.length ? parts.join(', ') : 'nothing recorded'}`;
 
   return (
     <button
@@ -253,41 +290,84 @@ function DayCell({ cell, day, isToday, isFuture, loading, borders, describe, onO
         {entries.length > 0 && <span className="hidden rounded-full bg-soft px-1.5 text-[10px] font-semibold tabular-nums text-muted sm:inline">{entries.length}</span>}
       </span>
 
-      {loading ? (
-        <Skeleton className="mt-1 hidden h-3 w-3/4 sm:block" />
-      ) : entries.length > 0 && (
+      {lines.length > 0 && (
         <>
-          {/* Phone: coloured dots, one per kind of activity. */}
+          {/* Phone: coloured dots, one per line. */}
           <span className="flex flex-wrap gap-0.5 px-0.5 sm:hidden" aria-hidden>
-            {views.slice(0, 4).map((v, i) => <span key={i} className={`size-1.5 rounded-full ${DOT[v.tone]}`} />)}
+            {lines.slice(0, 4).map((v, i) => <span key={i} className={`size-1.5 rounded-full ${DOT[v.tone]}`} />)}
           </span>
-          {/* Larger screens: the first few entries by name. */}
+          {/* Larger screens: notes, then the first entries by name. */}
           <ul className="hidden min-w-0 space-y-0.5 sm:block">
-            {views.slice(0, CELL_PREVIEW).map((v, i) => (
+            {lines.slice(0, CELL_PREVIEW).map((v, i) => v.tone === 'note' ? (
+              <li key={i} className="flex min-w-0 items-center gap-1 rounded-md bg-warn/15 px-1 text-[12px] font-medium leading-5 text-ink">
+                {v.repeat ? <RepeatIcon className="size-3 shrink-0 text-warn" /> : <NoteIcon className="size-3 shrink-0 text-warn" />}
+                <span className="truncate">{v.title}</span>
+              </li>
+            ) : (
               <li key={i} className="flex min-w-0 items-center gap-1.5 text-[12px] leading-5 text-ink-2">
                 <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${DOT[v.tone]}`} />
                 <span className="truncate">{v.title}</span>
               </li>
             ))}
-            {views.length > CELL_PREVIEW && <li className="pl-3 text-[11px] font-medium text-muted">+{views.length - CELL_PREVIEW} more</li>}
+            {lines.length > CELL_PREVIEW && <li className="pl-3 text-[11px] font-medium text-muted">+{lines.length - CELL_PREVIEW} more</li>}
           </ul>
-          <span className="mt-auto hidden min-w-0 truncate text-right text-[12px] font-semibold tabular-nums sm:block">
-            {single
-              ? net !== 0n && <span className={net < 0n ? 'text-down' : 'text-money'}>{signed(scaledToMoney(net), single[0])}</span>
-              : totals.length > 1 && <span className="font-medium text-muted">{totals.length} currencies</span>}
-          </span>
         </>
+      )}
+      {loading ? (
+        <Skeleton className="mt-auto hidden h-3 w-1/2 self-end sm:block" />
+      ) : (
+        <span className="mt-auto hidden min-w-0 truncate text-right text-[12px] font-semibold tabular-nums sm:block">
+          {single
+            ? net !== 0n && <span className={net < 0n ? 'text-down' : 'text-money'}>{signed(scaledToMoney(net), single[0])}</span>
+            : totals.length > 1 && <span className="font-medium text-muted">{totals.length} currencies</span>}
+        </span>
       )}
     </button>
   );
 }
 
-function DayDialog({ day, describe, accountId, onClose }: {
+/** The month's notes as a list: the readable view on phones, where cells show dots. */
+function NotesPanel({ notes, month, onOpen }: { notes: NoteOccurrenceDTO[]; month: number; onOpen: (day: string) => void }) {
+  return (
+    <section className="rounded-[20px] border border-line bg-card shadow-panel">
+      <header className="px-4 pt-4 sm:px-5">
+        <h2 className="text-lg font-semibold tracking-tight text-ink">Notes and reminders</h2>
+        <p className="mt-0.5 pb-4 text-[13px] text-muted">{notes.length ? MONTHS[month] : 'Select any day in the calendar to add a note or a monthly reminder.'}</p>
+      </header>
+      {notes.length > 0 && (
+        <ul className="-mt-2 divide-y divide-line px-2 pb-2 sm:px-3">
+          {notes.map((note) => (
+            <li key={`${note.id}-${note.date}`}>
+              <button type="button" onClick={() => onOpen(note.date)} className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-soft">
+                <span className="w-10 shrink-0 text-center">
+                  <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted">{shortWeekday(note.date)}</span>
+                  <span className="block text-lg font-semibold leading-none tabular-nums text-ink">{Number(note.date.slice(8))}</span>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-ink">{note.title}</span>
+                  {note.details && <span className="block truncate text-[13px] text-muted">{note.details}</span>}
+                </span>
+                {note.repeat === 'MONTHLY' && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warn/15 px-2 py-0.5 text-[11px] font-semibold text-ink-2"><RepeatIcon className="size-3 text-warn" />Monthly</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+type DialogMode = { kind: 'view' } | { kind: 'new' } | { kind: 'edit'; note: NoteOccurrenceDTO } | { kind: 'delete'; note: NoteOccurrenceDTO };
+
+function DayDialog({ day, notes, describe, accountId, onNotesChanged, onClose }: {
   day: Day;
+  notes: NoteOccurrenceDTO[];
   describe: (entry: DayEntry) => EntryView;
   accountId: string;
+  onNotesChanged: () => Promise<void>;
   onClose: () => void;
 }) {
+  const [mode, setMode] = useState<DialogMode>({ kind: 'view' });
   const [y, m, d] = day.key.split('-').map(Number) as [number, number, number];
   const date = new Date(Date.UTC(y, m - 1, d));
   const title = date.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -295,18 +375,75 @@ function DayDialog({ day, describe, accountId, onClose }: {
   const totals = [...day.totals];
   const monthParam = `${y}-${String(m).padStart(2, '0')}`;
   const transactionsLink = `/transactions?month=${monthParam}${accountId ? `&account=${accountId}` : ''}`;
+  const subtitle = [
+    notes.length ? `${notes.length} note${notes.length === 1 ? '' : 's'}` : '',
+    count ? `${count} transaction${count === 1 ? '' : 's'}` : '',
+  ].filter(Boolean).join(' · ') || 'Nothing recorded';
+
+  async function saved() {
+    await onNotesChanged();
+    setMode({ kind: 'view' });
+  }
+
+  if (mode.kind === 'new' || mode.kind === 'edit') {
+    return (
+      <Modal title={mode.kind === 'new' ? 'New note' : 'Edit note'} subtitle={title} onClose={onClose}>
+        <NoteForm day={day.key} note={mode.kind === 'edit' ? mode.note : undefined} onCancel={() => setMode({ kind: 'view' })} onSaved={saved} />
+      </Modal>
+    );
+  }
+
+  if (mode.kind === 'delete') {
+    return (
+      <Modal title="Delete note?" subtitle={mode.note.title} onClose={onClose}>
+        <DeleteNote note={mode.note} onCancel={() => setMode({ kind: 'view' })} onDeleted={saved} />
+      </Modal>
+    );
+  }
 
   return (
-    <Modal title={title} subtitle={count ? `${count} item${count === 1 ? '' : 's'} recorded` : 'Nothing recorded'} size="lg" onClose={onClose}>
-      {count === 0 ? (
-        <div className="space-y-4 py-2 text-center">
-          <p className="text-sm text-muted">No income, expenses or transfers on this day.</p>
-          <Link to="/transactions?add=1" className={primaryAction}>+ Add transaction</Link>
-        </div>
-      ) : (
-        <div className="space-y-5">
-          {totals.length > 0 && (
-            <div className="space-y-2">
+    <Modal title={title} subtitle={subtitle} size="lg" onClose={onClose}>
+      <div className="space-y-6">
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold text-ink">Notes and reminders</h3>
+            <button type="button" onClick={() => setMode({ kind: 'new' })} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-warn/15 px-4 text-[13px] font-semibold text-ink hover:bg-warn/25">+ Add note</button>
+          </div>
+          {notes.length === 0 ? (
+            <p className="text-[13px] text-muted">No notes on this day.</p>
+          ) : (
+            <ul className="space-y-2">
+              {notes.map((note) => (
+                <li key={note.id} className="rounded-2xl border border-warn/30 bg-warn/[0.07] p-3 sm:p-4">
+                  <div className="flex items-start gap-3">
+                    <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-warn/20 text-warn">
+                      {note.repeat === 'MONTHLY' ? <RepeatIcon className="size-4" /> : <NoteIcon className="size-4" />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-sm font-semibold text-ink">{note.title}</p>
+                      <p className="mt-0.5 text-[12px] text-muted">{repeatLabel(note)}</p>
+                      {note.details && <p className="mt-2 whitespace-pre-wrap break-words text-[13px] text-ink-2">{note.details}</p>}
+                    </div>
+                  </div>
+                  <div className="mt-2 flex justify-end gap-1">
+                    <button type="button" onClick={() => setMode({ kind: 'edit', note })} className="min-h-10 rounded-full px-3 text-[13px] font-semibold text-money hover:bg-money/10">Edit</button>
+                    <button type="button" onClick={() => setMode({ kind: 'delete', note })} className="min-h-10 rounded-full px-3 text-[13px] font-semibold text-down hover:bg-down/10">Delete</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="space-y-3 border-t border-line pt-5">
+          <h3 className="text-sm font-semibold text-ink">Transactions</h3>
+          {count === 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[13px] text-muted">No income, expenses or transfers on this day.</p>
+              <Link to="/transactions?add=1" className="inline-flex min-h-10 items-center rounded-full bg-money/5 px-4 text-[13px] font-semibold text-money hover:bg-money/10">+ Add transaction</Link>
+            </div>
+          ) : (
+            <>
               {totals.map(([cur, t]) => {
                 const net = t.income - t.expense;
                 return (
@@ -317,41 +454,144 @@ function DayDialog({ day, describe, accountId, onClose }: {
                   </div>
                 );
               })}
-            </div>
-          )}
 
-          <ul className="divide-y divide-line rounded-2xl border border-line">
-            {day.entries.map((entry) => {
-              const v = describe(entry);
-              return (
-                <li key={entry.key} className="flex gap-3 p-3 sm:p-4">
-                  <span aria-hidden className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-full ${CHIP[v.tone]}`}><EntryIcon tone={v.tone} /></span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="min-w-0 break-words text-sm font-semibold text-ink">{v.title}</p>
-                      <p className={`shrink-0 text-right text-sm font-semibold tabular-nums ${AMOUNT[v.tone]}`}>{v.amount}</p>
-                    </div>
-                    <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-[13px]">
-                      {v.details.map(([term, value]) => (
-                        <div key={term} className="contents">
-                          <dt className="text-muted">{term}</dt>
-                          <dd className="min-w-0 break-words text-ink-2">{value}</dd>
+              <ul className="divide-y divide-line rounded-2xl border border-line">
+                {day.entries.map((entry) => {
+                  const v = describe(entry);
+                  return (
+                    <li key={entry.key} className="flex gap-3 p-3 sm:p-4">
+                      <span aria-hidden className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-full ${CHIP[v.tone]}`}><EntryIcon tone={v.tone} /></span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="min-w-0 break-words text-sm font-semibold text-ink">{v.title}</p>
+                          <p className={`shrink-0 text-right text-sm font-semibold tabular-nums ${AMOUNT[v.tone]}`}>{v.amount}</p>
                         </div>
-                      ))}
-                    </dl>
-                    {v.notes && <p className="mt-2 whitespace-pre-wrap break-words rounded-xl bg-soft px-3 py-2 text-[13px] text-ink-2">{v.notes}</p>}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                        <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-[13px]">
+                          {v.details.map(([term, value]) => (
+                            <div key={term} className="contents">
+                              <dt className="text-muted">{term}</dt>
+                              <dd className="min-w-0 break-words text-ink-2">{value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                        {v.notes && <p className="mt-2 whitespace-pre-wrap break-words rounded-xl bg-soft px-3 py-2 text-[13px] text-ink-2">{v.notes}</p>}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
 
-          <div className="flex justify-end">
-            <Link to={transactionsLink} className="inline-flex min-h-11 items-center rounded-full bg-money/5 px-4 text-sm font-semibold text-money hover:bg-money/10">Edit in Transactions →</Link>
-          </div>
-        </div>
-      )}
+              <div className="flex justify-end">
+                <Link to={transactionsLink} className="inline-flex min-h-11 items-center rounded-full bg-money/5 px-4 text-sm font-semibold text-money hover:bg-money/10">Edit in Transactions →</Link>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
     </Modal>
+  );
+}
+
+const inputClass = 'mt-1.5 block min-h-11 w-full rounded-xl border border-line-strong bg-card px-3 text-sm text-ink outline-none focus:border-money focus:ring-2 focus:ring-money/20';
+
+function NoteForm({ day, note, onCancel, onSaved }: {
+  day: string;
+  note?: NoteOccurrenceDTO;
+  onCancel: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  // Editing a monthly reminder edits the whole series, so its date is the start date.
+  const [date, setDate] = useState(note ? note.startDate : day);
+  const [title, setTitle] = useState(note?.title ?? '');
+  const [details, setDetails] = useState(note?.details ?? '');
+  const [monthly, setMonthly] = useState(note?.repeat === 'MONTHLY');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setPending(true);
+    setError(null);
+    setFieldErrors({});
+    const repeat = monthly ? 'MONTHLY' as const : 'NONE' as const;
+    try {
+      if (note) await api.notes.update({ id: note.id, date, title, details: details.trim() || null, repeat });
+      else await api.notes.create({ date, title, details: details.trim() || undefined, repeat });
+      await onSaved();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.fieldErrors ? null : err.message);
+        setFieldErrors(err.fieldErrors ?? {});
+      } else {
+        setError('Failed to save the note.');
+      }
+      setPending(false);
+    }
+  }
+
+  const fieldError = (name: string) => fieldErrors[name]?.[0] && <span className="mt-1 block text-[12px] font-normal text-down">{fieldErrors[name]?.[0]}</span>;
+  const dayOfMonth = Number(date.slice(8)) || 1;
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <label className="block text-sm font-medium text-ink-2">Title
+        <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={120} autoFocus placeholder="e.g. Pay electricity bill" className={inputClass} />
+        {fieldError('title')}
+      </label>
+      <label className="block text-sm font-medium text-ink-2">Details <span className="font-normal text-muted">(optional)</span>
+        <textarea value={details} onChange={(e) => setDetails(e.target.value)} maxLength={1000} rows={3} className={`${inputClass} py-2.5`} />
+        {fieldError('details')}
+      </label>
+      <label className="block text-sm font-medium text-ink-2">{monthly ? 'Starts on' : 'Date'}
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required min="2000-01-01" max="2100-12-31" className={inputClass} />
+        {fieldError('date')}
+      </label>
+      <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-line-strong px-3 py-3">
+        <input type="checkbox" checked={monthly} onChange={(e) => setMonthly(e.target.checked)} className="mt-0.5 size-4 accent-money" />
+        <span className="text-sm">
+          <span className="block font-medium text-ink">Repeat every month</span>
+          <span className="block text-[12px] text-muted">On day {dayOfMonth} of each month{dayOfMonth > 28 ? ', or the last day in shorter months' : ''}.</span>
+        </span>
+      </label>
+      {error && <p role="alert" className="rounded-xl bg-down/10 px-3 py-2 text-sm text-down">{error}</p>}
+      <div className="flex gap-3 border-t border-line pt-4 sm:justify-end">
+        <button type="button" onClick={onCancel} disabled={pending} className="min-h-11 flex-1 rounded-full border border-line-strong px-5 text-sm font-semibold text-ink-2 hover:bg-soft sm:flex-none">Cancel</button>
+        <button disabled={pending || !title.trim()} className={`${primaryAction} flex-1 sm:flex-none`}>{pending ? 'Saving…' : 'Save note'}</button>
+      </div>
+    </form>
+  );
+}
+
+function DeleteNote({ note, onCancel, onDeleted }: { note: NoteOccurrenceDTO; onCancel: () => void; onDeleted: () => Promise<void> }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function confirm() {
+    setPending(true);
+    setError(null);
+    try {
+      await api.notes.remove(note.id);
+      await onDeleted();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to delete the note.');
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-ink-2">
+        {note.repeat === 'MONTHLY'
+          ? 'This is a monthly reminder. Deleting it removes it from every month, past and future.'
+          : 'This note will be deleted.'}
+      </p>
+      {error && <p role="alert" className="rounded-xl bg-down/10 px-3 py-2 text-sm text-down">{error}</p>}
+      <div className="flex gap-3 border-t border-line pt-4 sm:justify-end">
+        <button type="button" onClick={onCancel} disabled={pending} className="min-h-11 flex-1 rounded-full border border-line-strong px-5 text-sm font-semibold text-ink-2 hover:bg-soft sm:flex-none">Cancel</button>
+        <button type="button" onClick={() => void confirm()} disabled={pending} className="min-h-11 flex-1 rounded-full bg-down px-5 text-sm font-semibold text-white disabled:opacity-50 sm:flex-none">{pending ? 'Deleting…' : 'Delete'}</button>
+      </div>
+    </div>
   );
 }
 
@@ -367,9 +607,15 @@ interface EntryView {
   notes: string | null;
 }
 
-const DOT: Record<Tone, string> = { income: 'bg-money', expense: 'bg-down', transfer: 'bg-ink-2/50' };
+const DOT: Record<Tone | 'note', string> = { note: 'bg-warn', income: 'bg-money', expense: 'bg-down', transfer: 'bg-ink-2/50' };
 const CHIP: Record<Tone, string> = { income: 'bg-money/10 text-money', expense: 'bg-down/10 text-down', transfer: 'bg-soft text-ink-2' };
 const AMOUNT: Record<Tone, string> = { income: 'text-money', expense: 'text-down', transfer: 'text-ink-2' };
+
+function repeatLabel(note: NoteOccurrenceDTO): string {
+  if (note.repeat !== 'MONTHLY') return 'One-off note';
+  const day = Number(note.startDate.slice(8));
+  return `Repeats monthly on day ${day}${day > 28 ? ' (or the last day)' : ''}, since ${formatDay(note.startDate)}`;
+}
 
 function describeEntry(entry: DayEntry, categories: Map<string, CategoryDTO>, accounts: Map<string, string>): EntryView {
   const name = (id: string) => accounts.get(id) ?? 'Account';
@@ -428,6 +674,14 @@ function Legend({ className, label }: { className: string; label: string }) {
 function EntryIcon({ tone }: { tone: Tone }) {
   const d = tone === 'income' ? 'M12 19V5M5 12l7-7 7 7' : tone === 'expense' ? 'M12 5v14M19 12l-7 7-7-7' : 'M4 7h11M4 7l3-3M4 7l3 3M20 17H9M20 17l-3-3M20 17l-3 3';
   return <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
+}
+
+function NoteIcon({ className }: { className: string }) {
+  return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h14v11l-5 5H5zM14 20v-5h5M8 9h8M8 13h4" /></svg>;
+}
+
+function RepeatIcon({ className }: { className: string }) {
+  return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" /></svg>;
 }
 
 function ChevronIcon({ dir }: { dir: 'left' | 'right' }) {
@@ -508,6 +762,16 @@ function parseMonth(value: string | null, fallback: Date): { year: number; month
   const month = Number(match[2]) - 1;
   if (year < 2000 || year > 2100 || month < 0 || month > 11) return { year: fallback.getFullYear(), month: fallback.getMonth() };
   return { year, month };
+}
+
+/** "YYYY-MM-DD" -> "5 Dec 2026". */
+function formatDay(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+/** "YYYY-MM-DD" -> "Fri". */
+function shortWeekday(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
 }
 
 /** "9:30 AM", read as the wall-clock time the user entered. */
