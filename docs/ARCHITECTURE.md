@@ -99,6 +99,8 @@ Authenticated routes are nested under `AppLayout`:
 - `/dashboard`
 - `/accounts`
 - `/transactions`
+- `/calendar` (month grid built from `POST /transactions/month`, paging through
+  every cursor; day totals stay per currency and exclude transfers)
 - `/budgets`
 - `/settings`, `/settings/currency`, `/settings/appearance`,
   `/settings/categories`, `/settings/budget`

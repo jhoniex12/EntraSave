@@ -14,6 +14,7 @@ import { ManageAccountPage } from '@/pages/manage-account';
 import { VaultPage } from '@/pages/vault';
 import { TransactionsPage } from '@/pages/transactions';
 import { BudgetsPage } from '@/pages/budgets';
+import { CalendarPage } from '@/pages/calendar';
 import { PrivacyPage } from '@/pages/privacy';
 import { TermsPage } from '@/pages/terms';
 import { CookiesPage } from '@/pages/cookies';
@@ -45,6 +46,7 @@ export function App() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/accounts" element={<AccountsPage />} />
         <Route path="/transactions" element={<TransactionsPage />} />
+        <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/budgets" element={<BudgetsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/settings/currency" element={<SettingsCurrencyPage />} />

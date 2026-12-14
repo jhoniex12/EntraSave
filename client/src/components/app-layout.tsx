@@ -8,6 +8,8 @@ const NAV = [
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/accounts', label: 'Accounts' },
   { to: '/transactions', label: 'Transactions' },
+  // Shown in the bar from lg up; below that it lives in the profile menu.
+  { to: '/calendar', label: 'Calendar', wideOnly: true },
   { to: '/budgets', label: 'Budgets' },
   { to: '/settings', label: 'Settings' },
 ];
@@ -16,6 +18,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/dashboard': 'Dashboard',
   '/accounts': 'Accounts',
   '/transactions': 'Transactions',
+  '/calendar': 'Calendar',
   '/budgets': 'Budgets',
   '/settings': 'Settings',
   '/settings/currency': 'Currency',
@@ -88,7 +91,7 @@ export function AppLayout() {
                   key={item.to}
                   to={item.to}
                   className={({ isActive }) =>
-                    `inline-flex min-h-11 items-center rounded-full px-1.5 text-[13px] font-semibold md:px-3 md:text-sm lg:px-5 ${
+                    `${'wideOnly' in item ? 'hidden lg:inline-flex' : 'inline-flex'} min-h-11 items-center rounded-full px-1.5 text-[13px] font-semibold md:px-3 md:text-sm lg:px-5 ${
                       isActive
                         ? 'bg-money/10 text-money'
                         : 'text-ink-2 hover:bg-soft hover:text-ink'
@@ -121,6 +124,7 @@ export function AppLayout() {
                       <p className="truncate text-sm font-medium text-neutral-900">{user.displayName ?? 'Account'}</p>
                       <p className="truncate text-xs text-neutral-500">{user.email}</p>
                     </div>
+                    <NavLink to="/calendar" onClick={() => setMenuOpen(false)} className="block min-h-11 rounded-lg px-3 py-3 text-sm font-medium text-ink-2 hover:bg-soft lg:hidden" role="menuitem">Calendar</NavLink>
                     <NavLink to="/budgets" onClick={() => setMenuOpen(false)} className="block min-h-11 rounded-lg px-3 py-3 text-sm font-medium text-ink-2 hover:bg-soft sm:hidden" role="menuitem">Budgets</NavLink>
                     <NavLink to="/manage-account" onClick={() => setMenuOpen(false)} className="block min-h-11 rounded-lg px-3 py-3 text-sm font-medium text-neutral-600 hover:bg-neutral-50" role="menuitem">Manage account</NavLink>
                     <NavLink to="/vault" onClick={() => setMenuOpen(false)} className="block min-h-11 rounded-lg px-3 py-3 text-sm font-medium text-neutral-600 hover:bg-neutral-50" role="menuitem">Password vault</NavLink>

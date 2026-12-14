@@ -97,6 +97,8 @@ decisions to `authService`.
   recent activity, and account balances.
 - Responsive desktop and mobile navigation and dialogs.
 - Budgets page (monthly performance by category).
+- Calendar page: a month grid of each day's transactions and transfers, with a
+  dialog showing the full detail of a selected day.
 - Public landing page and privacy, terms, cookies, and data-deletion pages,
   prerendered at build time with per-page metadata, JSON-LD, sitemap,
   robots.txt, and llms.txt.

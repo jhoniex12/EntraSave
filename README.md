@@ -24,6 +24,7 @@ Project guidance:
 - Manual monthly starting balances
 - Ordered categories and monthly category budgets
 - Budgets page with near/over-budget alerts
+- Calendar of each day's activity, with the full detail of a day on click
 - Dashboard month/year summaries, budget watch, category breakdown,
   current-year trend, recent activity, and account balances
 - Profile, currency, and theme preferences
