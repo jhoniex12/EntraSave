@@ -1,5 +1,7 @@
 import { get, post } from '@/lib/api';
 import type {
+  AuthProvidersDTO,
+  OAuthProvider,
   AccountDTO,
   AccountSummaryDTO,
   BudgetDTO,
@@ -27,12 +29,12 @@ import type {
  */
 export const api = {
   auth: {
-    providers: () => get<{ googleEnabled: boolean; facebookEnabled: boolean }>('/auth/providers'),
+    providers: () => get<AuthProvidersDTO>('/auth/providers'),
     signIn: (input: { email: string; password: string }) =>
       post<{ authenticated: true }>('/auth/signin', input),
     signUp: (input: { email: string; password: string; displayName?: string }) =>
       post<{ authenticated: true }>('/auth/signup', input),
-    unlink: (provider: 'google' | 'facebook') =>
+    unlink: (provider: OAuthProvider) =>
       post<{ provider: string; unlinked: true }>('/auth/unlink', { provider }),
   },
 
@@ -158,6 +160,9 @@ export const api = {
       post<{ currency: string }>('/users/currency', input),
     updateProfile: (input: { displayName: string }) =>
       post<{ displayName: string }>('/users/profile/update', input),
+    /** Permanently delete the account and all its data. `password` is required when one is set. */
+    deleteAccount: (input: { password?: string }) =>
+      post<{ deleted: true }>('/users/delete', { confirmation: 'DELETE', ...input }),
   },
 
   vault: {

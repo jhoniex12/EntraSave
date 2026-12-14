@@ -26,7 +26,20 @@ export interface SessionUser {
   hasPassword: boolean;
   googleLinked: boolean;
   facebookLinked: boolean;
+  appleLinked: boolean;
 }
+
+/** Which sign-in providers the server has configured. */
+export interface AuthProvidersDTO {
+  googleEnabled: boolean;
+  facebookEnabled: boolean;
+  /** Website "Continue with Apple". */
+  appleEnabled: boolean;
+  /** Sign in with Apple in the iOS app. */
+  appleNativeEnabled: boolean;
+}
+
+export type OAuthProvider = 'google' | 'facebook' | 'apple';
 
 export interface AccountDTO {
   id: string;
@@ -86,6 +99,7 @@ export interface UserProfileDTO {
   hasPassword: boolean;
   googleLinked: boolean;
   facebookLinked: boolean;
+  appleLinked: boolean;
 }
 
 /** Password vault: KDF parameters, lock state, and ciphertext only. */

@@ -48,6 +48,8 @@ EntraSave/
       prerender-entry.tsx  build-time render of the public pages
       index.css          Tailwind, design tokens, global responsive/dark rules
   deploy/nginx/          production nginx site configuration
+  mobile/ios/            native iPhone app (SwiftUI); talks to the same /api
+                         with bearer-token sessions (see §5)
   scripts/release.sh     production release, run on the server over SSH
   server/
     prisma/              schema, migrations, seed
@@ -271,16 +273,30 @@ logged with a request ID and returned as generic internal failures.
 
 ## 5. Authentication and authorization
 
-EntraSave supports credentials, Google OAuth, and Facebook OAuth.
+EntraSave supports credentials, Google OAuth, Facebook OAuth, and Sign in with
+Apple (website flow, and native in the iOS app).
 
 - Password hashing and verification are isolated in `utils/password.ts`.
 - JWT signing and strict verification are isolated in `utils/jwt.ts`.
 - The JWT contains identity/session claims, not roles or permissions.
-- The JWT is stored only in the `entrasave_session` HttpOnly cookie.
-- `sessionVersion` provides server-side session invalidation.
-- OAuth flows validate signed state; Google uses provider token validation and
-  Facebook uses provider token debugging/identity checks.
-- Provider IDs have SQL Server filtered unique indexes when non-null.
+- The website's JWT is stored only in the `entrasave_session` HttpOnly cookie.
+- The iOS app's JWT is a bearer token (`Authorization: Bearer`, signed claim
+  `cl: "m"`, `MOBILE_SESSION_TTL_SECONDS`, default 30 days) kept in the Keychain.
+  It comes from `POST /auth/mobile/signin|signup|apple`, or from
+  `/auth/mobile/exchange` after an app-started OAuth flow
+  (`GET /auth/oauth/:provider?mobile=<S256 challenge>` ends at
+  `entrasave://oauth?ticket=...`; the ticket is redeemed with the app's secret).
+  `readSession()` accepts each token kind only on its own channel.
+- `sessionVersion` provides server-side session invalidation for both kinds.
+- OAuth flows validate signed state; Google uses provider token validation,
+  Facebook uses provider token debugging/identity checks, and Apple identity
+  tokens are verified against Apple's keys (`utils/apple.ts`). Apple's website
+  answer is a form POST that is re-issued as a same-site GET to the callback.
+- Provider IDs (`googleId`, `facebookId`, `appleId`) have SQL Server filtered
+  unique indexes when non-null.
+- `POST /users/delete` erases the account immediately (type DELETE, plus the
+  password when one is set); the iOS app may pass a fresh Apple authorization
+  code so the user's Apple tokens are revoked.
 
 `requireAuth()` builds an `AuthContext` with the current user and
 database-loaded roles/permissions. `requirePermission()` is deny-by-default.
@@ -448,7 +464,9 @@ with a fresh 96-bit IV. The PIN and key never leave the browser.
 
 ### Preferences and profile
 
-Users can change display name, base currency, and theme. The base currency is
+Users can change display name, base currency, and theme, connect or disconnect
+Google, Facebook and Apple (never the last sign-in method), and delete their
+account (Manage account). The base currency is
 the display currency for all-account totals, budgets, and monthly
 starting-balance overrides; changing it does not rewrite any stored amount.
 Theme selection is stored client-side and supports system, light, and dark.

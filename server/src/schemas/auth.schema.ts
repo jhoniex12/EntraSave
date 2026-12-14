@@ -29,8 +29,29 @@ export type SignUpInput = z.infer<typeof SignUpSchema>;
 
 export const EmptyAuthSchema = z.object({}).strict();
 
-export const OAuthProviderSchema = z.enum(['google', 'facebook']);
+export const OAuthProviderSchema = z.enum(['google', 'facebook', 'apple']);
 export type OAuthProvider = z.infer<typeof OAuthProviderSchema>;
 
 export const UnlinkProviderSchema = z.object({ provider: OAuthProviderSchema }).strict();
 export type UnlinkProviderInput = z.infer<typeof UnlinkProviderSchema>;
+
+// ── Native app (bearer sessions; see SECURITY.md §2) ──
+
+/** Redeem the one-time ticket an app-started OAuth flow returned. */
+export const MobileExchangeSchema = z.object({
+  ticket: z.string().min(20).max(1_000),
+  /** The secret whose S256 challenge started the flow (43–128 chars, RFC 7636). */
+  verifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/),
+}).strict();
+export type MobileExchangeInput = z.infer<typeof MobileExchangeSchema>;
+
+/** Native Sign in with Apple result from ASAuthorizationController. */
+export const MobileAppleSchema = z.object({
+  identityToken: z.string().min(20).max(8_000),
+  /** The raw nonce; Apple saw its SHA-256. */
+  nonce: z.string().min(16).max(128),
+  /** Apple shares the name only on the first authorization, and only to the app. */
+  givenName: z.string().trim().max(50).optional(),
+  familyName: z.string().trim().max(50).optional(),
+}).strict();
+export type MobileAppleInput = z.infer<typeof MobileAppleSchema>;

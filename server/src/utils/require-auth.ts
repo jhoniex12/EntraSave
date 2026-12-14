@@ -1,14 +1,15 @@
 import type { Request } from 'express';
 import type { AuthContext } from '@/utils/auth-context';
 import { loadIdentityByUserId } from '@/repositories/rbac.repository';
-import { readSessionCookie } from '@/utils/session-cookie';
+import { readSession } from '@/utils/session-cookie';
 import { clientIp, requestId } from '@/utils/request-context';
 import { AuthError, ForbiddenError } from '@/utils/app-error';
 
 /**
  * Resolve the authenticated request context (docs/ARCHITECTURE.md §4).
  *
- * 1. The HttpOnly cookie must contain a valid, unexpired application JWT.
+ * 1. The HttpOnly cookie (website) or bearer token (native app) must hold a
+ *    valid, unexpired application JWT of the matching kind.
  * 2. The local User must exist, be ACTIVE, and have the same session version.
  *    Suspended/deleted/unprovisioned users are rejected here, server-side.
  *
@@ -17,7 +18,7 @@ import { AuthError, ForbiddenError } from '@/utils/app-error';
  * permissions, status, and sessionVersion are reloaded from SQL Server here.
  */
 export async function requireAuth(req: Request): Promise<AuthContext> {
-  const session = await readSessionCookie(req);
+  const session = await readSession(req);
   if (!session) throw new AuthError();
 
   const identity = await loadIdentityByUserId(session.sub);

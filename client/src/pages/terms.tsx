@@ -98,8 +98,8 @@ export function TermsPage() {
 
       <LegalSection title="11. Ending your account">
         <p>
-          You can stop using EntraSave at any time and ask us to delete your account. See the{' '}
-          <InlineLink to="/data-deletion">data deletion instructions</InlineLink>.
+          You can stop using EntraSave at any time and delete your account yourself in Manage account. Deletion is
+          immediate and permanent. See the <InlineLink to="/data-deletion">data deletion instructions</InlineLink>.
         </p>
         <p>
           We may suspend or close an account if it breaks these terms, puts the service or other users at risk, or if the

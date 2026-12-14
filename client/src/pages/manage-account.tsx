@@ -2,17 +2,19 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '@/lib/endpoints';
 import { ApiError } from '@/lib/api';
-import type { UserProfileDTO } from '@/lib/types';
+import type { OAuthProvider, UserProfileDTO } from '@/lib/types';
 import { useAuth } from '@/auth/auth-context';
 import { ProviderIcon } from '@/components/provider-icon';
+import { Modal } from '@/components/modal';
 
-type Provider = 'google' | 'facebook';
+type Provider = OAuthProvider;
 
 export function ManageAccountPage() {
   const { refresh } = useAuth();
   const [params, setParams] = useSearchParams();
   const [profile, setProfile] = useState<UserProfileDTO | null>(null);
-  const [providers, setProviders] = useState({ googleEnabled: false, facebookEnabled: false });
+  const [providers, setProviders] = useState({ googleEnabled: false, facebookEnabled: false, appleEnabled: false });
+  const [deleting, setDeleting] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -63,7 +65,7 @@ export function ManageAccountPage() {
 
   // Count active sign-in methods so we can block removing the last one client-side
   // (the server enforces this too).
-  const methodCount = Number(profile.hasPassword) + Number(profile.googleLinked) + Number(profile.facebookLinked);
+  const methodCount = Number(profile.hasPassword) + Number(profile.googleLinked) + Number(profile.facebookLinked) + Number(profile.appleLinked);
 
   return (
     <div className="space-y-6">
@@ -108,11 +110,73 @@ export function ManageAccountPage() {
               pending={pending}
               onDisconnect={() => disconnect('facebook')}
             />
+            <SignInMethod
+              label="Apple"
+              provider="apple"
+              connected={profile.appleLinked}
+              enabled={providers.appleEnabled}
+              isOnlyMethod={methodCount <= 1}
+              pending={pending}
+              onDisconnect={() => disconnect('apple')}
+            />
           </div>
           <p className="mt-3 text-xs text-neutral-400">Connect a provider to sign in with one tap. You must keep at least one sign-in method.</p>
         </section>
       </div>
+
+      <section className="rounded-2xl border border-rose-200 bg-white p-5 shadow-sm">
+        <h2 className="font-semibold text-neutral-900">Delete account</h2>
+        <p className="mt-1 text-sm text-neutral-500">Permanently erase your EntraSave account and everything in it: accounts, transactions, categories, budgets, calendar notes and your password vault. This cannot be undone.</p>
+        <button type="button" onClick={() => setDeleting(true)} className="mt-4 min-h-11 rounded-lg border border-rose-300 px-4 text-sm font-semibold text-rose-700 hover:bg-rose-50">Delete my account…</button>
+      </section>
+
+      {deleting && <DeleteAccountDialog hasPassword={profile.hasPassword} onClose={() => setDeleting(false)} />}
     </div>
+  );
+}
+
+/** Type DELETE (and the password, when the account has one) to erase the account. */
+function DeleteAccountDialog({ hasPassword, onClose }: { hasPassword: boolean; onClose: () => void }) {
+  const [confirm, setConfirm] = useState('');
+  const [password, setPassword] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ready = confirm === 'DELETE' && (!hasPassword || password.length > 0);
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!ready) return;
+    setPending(true);
+    setError(null);
+    try {
+      await api.users.deleteAccount(hasPassword ? { password } : {});
+      // Every session ended with the account; reload into the public site.
+      window.location.assign('/');
+    } catch (err) {
+      setError(err instanceof ApiError ? (err.fieldErrors?.password?.[0] ?? err.message) : 'Failed to delete the account.');
+      setPending(false);
+    }
+  }
+
+  return (
+    <Modal title="Delete your account?" subtitle="This permanently erases all of your data." onClose={() => { if (!pending) onClose(); }}>
+      <form onSubmit={submit} className="space-y-4">
+        <p className="text-sm text-ink-2">Your accounts, transactions, categories, budgets, calendar notes and password vault are erased straight away, and you are signed out everywhere. There is no way to recover them.</p>
+        {hasPassword && (
+          <label className="block text-sm font-medium text-ink-2">Password
+            <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={128} className="mt-1.5 block min-h-11 w-full rounded-xl border border-line-strong bg-card px-3 text-sm text-ink outline-none focus:border-down focus:ring-2 focus:ring-down/20" />
+          </label>
+        )}
+        <label className="block text-sm font-medium text-ink-2">Type <span className="font-mono font-semibold text-ink">DELETE</span> to confirm
+          <input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} className="mt-1.5 block min-h-11 w-full rounded-xl border border-line-strong bg-card px-3 text-sm text-ink outline-none focus:border-down focus:ring-2 focus:ring-down/20" />
+        </label>
+        {error && <p role="alert" className="rounded-xl bg-down/10 px-3 py-2 text-sm text-down">{error}</p>}
+        <div className="flex gap-3 border-t border-line pt-4 sm:justify-end">
+          <button type="button" onClick={onClose} disabled={pending} className="min-h-11 flex-1 rounded-full border border-line-strong px-5 text-sm font-semibold text-ink-2 hover:bg-soft sm:flex-none">Cancel</button>
+          <button disabled={!ready || pending} className="min-h-11 flex-1 rounded-full bg-down px-5 text-sm font-semibold text-white hover:bg-down/90 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none">{pending ? 'Deleting…' : 'Delete account'}</button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -156,7 +220,7 @@ function SignInMethod({ label, connected, provider, enabled, isOnlyMethod, pendi
 }
 
 function providerName(provider: string): string {
-  return provider === 'google' ? 'Google' : provider === 'facebook' ? 'Facebook' : 'Provider';
+  return ({ google: 'Google', facebook: 'Facebook', apple: 'Apple' } as Record<string, string>)[provider] ?? 'Provider';
 }
 
 function linkErrorMessage(code: string | null): string {

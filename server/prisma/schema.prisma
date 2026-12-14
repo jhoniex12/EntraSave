@@ -27,6 +27,7 @@ model User {
   // Prisma cannot express SQL Server partial indexes in this schema.
   googleId        String?   @db.NVarChar(255)
   facebookId      String?   @db.NVarChar(255)
+  appleId         String?   @db.NVarChar(255)
   sessionVersion  Int       @default(0)
   emailVerifiedAt DateTime?
   displayName     String?
@@ -53,6 +54,7 @@ model User {
   @@index([deletedAt])
   @@index([googleId])
   @@index([facebookId])
+  @@index([appleId])
 }
 
 model Role {

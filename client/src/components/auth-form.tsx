@@ -4,6 +4,7 @@ import { api } from '@/lib/endpoints';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/auth/auth-context';
 import { ProviderIcon } from '@/components/provider-icon';
+import type { OAuthProvider } from '@/lib/types';
 
 /**
  * Credential and OAuth entry form. On
@@ -20,7 +21,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const [error, setError] = useState<string | null>(oauthErrorMessage(params.get('error')));
   const [pending, setPending] = useState(false);
   const [password, setPassword] = useState('');
-  const [providers, setProviders] = useState({ googleEnabled: false, facebookEnabled: false });
+  const [providers, setProviders] = useState({ googleEnabled: false, facebookEnabled: false, appleEnabled: false });
 
   const strength = passwordStrength(password);
 
@@ -53,10 +54,11 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
 
   return (
     <>
-      {(providers.googleEnabled || providers.facebookEnabled) && (
+      {(providers.googleEnabled || providers.facebookEnabled || providers.appleEnabled) && (
         <>
           <div className="grid gap-3">
             {providers.googleEnabled && <OAuthLink provider="google" returnTo={returnTo} />}
+            {providers.appleEnabled && <OAuthLink provider="apple" returnTo={returnTo} />}
             {providers.facebookEnabled && <OAuthLink provider="facebook" returnTo={returnTo} />}
           </div>
           <div className="my-5 flex items-center gap-3 text-xs text-muted">
@@ -98,8 +100,8 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   );
 }
 
-function OAuthLink({ provider, returnTo }: { provider: 'google' | 'facebook'; returnTo: string }) {
-  const label = provider === 'google' ? 'Continue with Google' : 'Continue with Facebook';
+function OAuthLink({ provider, returnTo }: { provider: OAuthProvider; returnTo: string }) {
+  const label = `Continue with ${{ google: 'Google', facebook: 'Facebook', apple: 'Apple' }[provider]}`;
   // Full-page navigation to the API's OAuth start endpoint (server-generated URL).
   return (
     <a href={`/api/auth/oauth/${provider}?returnTo=${encodeURIComponent(returnTo)}`} className="flex items-center justify-center gap-2.5 min-h-11 rounded-xl border border-line-strong px-4 py-2.5 text-center text-sm font-medium text-ink-2 hover:bg-soft">

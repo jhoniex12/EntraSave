@@ -25,6 +25,7 @@ export type UnlinkProviderResult = 'unlinked' | 'last_method' | 'not_connected' 
 export interface AuthRepository {
   findByEmail(email: string): Promise<AuthAccountRecord | null>;
   createPasswordUser(input: { email: string; passwordHash: string; displayName?: string }): Promise<AuthAccountRecord | null>;
+  findByProvider(provider: OAuthProvider, providerId: string): Promise<AuthAccountRecord | null>;
   findOrCreateOAuthUser(input: OAuthIdentityData): Promise<AuthAccountRecord | null>;
   /** Attach a verified provider identity to an existing user (settings flow). */
   linkOAuthProvider(input: { userId: string; provider: OAuthProvider; providerId: string }): Promise<LinkProviderResult>;

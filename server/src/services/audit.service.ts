@@ -19,6 +19,32 @@ export interface AuditEntry {
   metadata?: Record<string, unknown>;
 }
 
+/**
+ * The deletion of an account. Written after the user row is gone, so the entry
+ * names the former user only as its target (there is no actor row to link).
+ */
+export async function recordAccountDeletion(ctx: AuthContext): Promise<void> {
+  try {
+    await prisma.auditLog.create({
+      data: {
+        actorUserId: null,
+        targetUserId: ctx.userId,
+        action: 'account.erase',
+        resourceType: 'user',
+        resourceId: ctx.userId,
+        ip: ctx.ip,
+        requestId: ctx.requestId,
+      },
+    });
+  } catch (err) {
+    logger.error('audit.write_failed', {
+      action: 'account.erase',
+      requestId: ctx.requestId,
+      error: err instanceof Error ? err.message : 'unknown',
+    });
+  }
+}
+
 export async function recordAudit(ctx: AuthContext, entry: AuditEntry): Promise<void> {
   try {
     await prisma.auditLog.create({

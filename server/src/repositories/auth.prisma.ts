@@ -9,6 +9,25 @@ import type {
 } from '@/repositories/auth.repository';
 import type { OAuthProvider } from '@/schemas/auth.schema';
 
+/** The User column holding each provider's account id. */
+const PROVIDER_COLUMN = {
+  google: 'googleId',
+  facebook: 'facebookId',
+  apple: 'appleId',
+} as const satisfies Record<OAuthProvider, keyof Prisma.UserWhereInput>;
+
+const providerSelect = { googleId: true, facebookId: true, appleId: true } as const;
+
+function providerWhere(provider: OAuthProvider, providerId: string): Prisma.UserWhereInput {
+  return { [PROVIDER_COLUMN[provider]]: providerId };
+}
+
+type ProviderFields = Partial<Record<(typeof PROVIDER_COLUMN)[OAuthProvider], string | null>>;
+
+function providerData(provider: OAuthProvider, providerId: string | null): ProviderFields {
+  return { [PROVIDER_COLUMN[provider]]: providerId };
+}
+
 const accountSelect = {
   id: true,
   email: true,
@@ -47,13 +66,15 @@ class PrismaAuthRepository implements AuthRepository {
     }
   }
 
+  async findByProvider(provider: OAuthProvider, providerId: string): Promise<AuthAccountRecord | null> {
+    return prisma.user.findFirst({ where: providerWhere(provider, providerId), select: accountSelect });
+  }
+
   async findOrCreateOAuthUser(input: OAuthIdentityData): Promise<AuthAccountRecord | null> {
     try {
       return await prisma.$transaction(async (tx) => {
         const providerMatch = await tx.user.findFirst({
-          where: input.provider === 'google'
-            ? { googleId: input.providerId }
-            : { facebookId: input.providerId },
+          where: providerWhere(input.provider, input.providerId),
           select: accountSelect,
         });
         if (providerMatch) {
@@ -69,7 +90,7 @@ class PrismaAuthRepository implements AuthRepository {
 
         const emailMatch = await tx.user.findUnique({
           where: { email: input.email },
-          select: { ...accountSelect, googleId: true, facebookId: true, emailVerifiedAt: true },
+          select: { ...accountSelect, ...providerSelect, emailVerifiedAt: true },
         });
         if (emailMatch) {
           // A credential-less row is a legacy hosted-auth account produced by
@@ -78,27 +99,19 @@ class PrismaAuthRepository implements AuthRepository {
           // Never do this for an unverified password/provider account: that
           // would allow account pre-claim while the attacker retained access.
           const hasExistingCredential = Boolean(
-            emailMatch.passwordHash || emailMatch.googleId || emailMatch.facebookId,
+            emailMatch.passwordHash || emailMatch.googleId || emailMatch.facebookId || emailMatch.appleId,
           );
           if (!emailMatch.emailVerifiedAt && hasExistingCredential) return null;
-          const currentProviderId = input.provider === 'google'
-            ? emailMatch.googleId
-            : emailMatch.facebookId;
+          const currentProviderId = emailMatch[PROVIDER_COLUMN[input.provider]];
           if (currentProviderId && currentProviderId !== input.providerId) return null;
 
           return tx.user.update({
             where: { id: emailMatch.id },
-            data: input.provider === 'google'
-              ? {
-                  googleId: input.providerId,
-                  emailVerifiedAt: new Date(),
-                  ...(input.avatarUrl ? { avatarUrl: input.avatarUrl } : {}),
-                }
-              : {
-                  facebookId: input.providerId,
-                  emailVerifiedAt: new Date(),
-                  ...(input.avatarUrl ? { avatarUrl: input.avatarUrl } : {}),
-                },
+            data: {
+              ...providerData(input.provider, input.providerId),
+              emailVerifiedAt: new Date(),
+              ...(input.avatarUrl ? { avatarUrl: input.avatarUrl } : {}),
+            },
             select: accountSelect,
           });
         }
@@ -110,9 +123,7 @@ class PrismaAuthRepository implements AuthRepository {
             avatarUrl: input.avatarUrl,
             status: 'ACTIVE',
             emailVerifiedAt: new Date(),
-            ...(input.provider === 'google'
-              ? { googleId: input.providerId }
-              : { facebookId: input.providerId }),
+            ...providerData(input.provider, input.providerId),
           },
           select: accountSelect,
         });
@@ -123,9 +134,7 @@ class PrismaAuthRepository implements AuthRepository {
       if (isUniqueConstraintError(error)) {
         // A concurrent callback won the insert/link race; retry as a lookup.
         return prisma.user.findFirst({
-          where: input.provider === 'google'
-            ? { googleId: input.providerId }
-            : { facebookId: input.providerId },
+          where: providerWhere(input.provider, input.providerId),
           select: accountSelect,
         });
       }
@@ -143,25 +152,22 @@ class PrismaAuthRepository implements AuthRepository {
       return await prisma.$transaction(async (tx) => {
         const user = await tx.user.findFirst({
           where: { id: userId, deletedAt: null },
-          select: { googleId: true, facebookId: true },
+          select: providerSelect,
         });
         if (!user) return 'not_found';
 
-        const current = provider === 'google' ? user.googleId : user.facebookId;
+        const current = user[PROVIDER_COLUMN[provider]];
         // Already attached to this exact identity → idempotent success. A
         // different identity for the same provider must be disconnected first.
         if (current) return current === providerId ? 'linked' : 'already_connected';
 
         const taken = await tx.user.findFirst({
-          where: provider === 'google' ? { googleId: providerId } : { facebookId: providerId },
+          where: providerWhere(provider, providerId),
           select: { id: true },
         });
         if (taken && taken.id !== userId) return 'provider_taken';
 
-        await tx.user.update({
-          where: { id: userId },
-          data: provider === 'google' ? { googleId: providerId } : { facebookId: providerId },
-        });
+        await tx.user.update({ where: { id: userId }, data: providerData(provider, providerId) });
         return 'linked';
       });
     } catch (error) {
@@ -175,21 +181,18 @@ class PrismaAuthRepository implements AuthRepository {
     return prisma.$transaction(async (tx) => {
       const user = await tx.user.findFirst({
         where: { id: userId, deletedAt: null },
-        select: { passwordHash: true, googleId: true, facebookId: true },
+        select: { passwordHash: true, ...providerSelect },
       });
       if (!user) return 'not_found';
 
-      const current = provider === 'google' ? user.googleId : user.facebookId;
-      if (!current) return 'not_connected';
+      if (!user[PROVIDER_COLUMN[provider]]) return 'not_connected';
 
       // Never strand an account with no way back in.
-      const otherProvider = provider === 'google' ? user.facebookId : user.googleId;
+      const otherProvider = (Object.keys(PROVIDER_COLUMN) as OAuthProvider[])
+        .some((other) => other !== provider && Boolean(user[PROVIDER_COLUMN[other]]));
       if (!user.passwordHash && !otherProvider) return 'last_method';
 
-      await tx.user.update({
-        where: { id: userId },
-        data: provider === 'google' ? { googleId: null } : { facebookId: null },
-      });
+      await tx.user.update({ where: { id: userId }, data: providerData(provider, null) });
       return 'unlinked';
     });
   }

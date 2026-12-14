@@ -22,16 +22,31 @@ the only trust boundary, and every layer assumes the one before it failed.
 ### Authentication
 - Identity is local. Passwords are stored only as salted, versioned, memory-hard
   scrypt hashes; plaintext passwords and provider tokens are never persisted.
-- Google and Facebook use direct authorization-code flows. The backend verifies
-  state and returned provider tokens before creating or linking a local user.
+- Google, Facebook and Apple use direct authorization-code flows. The backend
+  verifies state and returned provider tokens before creating or linking a local
+  user. The iOS app's native Sign in with Apple sends Apple's identity token,
+  which is verified the same way (signature, issuer, audience, expiry, nonce).
 - Automatic email-based linking is allowed only for an already provider-verified
   local email; unverified password registrations cannot be used to pre-claim it.
 - A verified provider may claim a credential-less legacy migration row with the
-  same email. This exception is safe only while password and both provider ids
+  same email. This exception is safe only while password and every provider id
   are null; the callback marks the email verified and stores the provider id.
-- Session JWTs use strict algorithm/issuer/audience/expiry checks and are stored
-  only in `Secure`, `HttpOnly`, `SameSite=Lax` cookies. `sessionVersion` provides
-  immediate server-side revocation; logout increments it and clears the cookie.
+- Apple shares the email only on the first sign-in. Without an email, only an
+  account already linked to that Apple id can be signed in to.
+- Session JWTs use strict algorithm/issuer/audience/expiry checks. Website
+  sessions are stored only in `Secure`, `HttpOnly`, `SameSite=Lax` cookies.
+  `sessionVersion` provides immediate server-side revocation; logout increments
+  it (ending every web and app session) and clears the cookie.
+- **Native app sessions** are bearer tokens (`Authorization: Bearer`) returned in
+  the body of `/api/auth/mobile/*` and kept in the iOS Keychain. They carry a
+  signed `cl: "m"` claim and `MOBILE_SESSION_TTL_SECONDS` (default 30 days);
+  [readSession](server/src/utils/session-cookie.ts) accepts each kind only on
+  its own channel, so a web token is refused as a bearer and an app token is
+  refused as a cookie. App-started OAuth flows end in a one-time ticket
+  (HMAC-signed, two minutes) redeemable only with the app's PKCE-style secret.
+- Account deletion is self-service and immediate (`/api/users/delete`): the user
+  types DELETE and, when a password is set, re-enters it. The user's rows are
+  removed in one transaction; audit rows they authored lose the actor link.
 - Every protected endpoint resolves identity via
   [requireAuth()](server/src/utils/require-auth.ts) — which rejects
   anonymous, unprovisioned, suspended, and deleted users, reloading roles,
@@ -48,8 +63,9 @@ the only trust boundary, and every layer assumes the one before it failed.
   work factors; malformed or unexpected hash formats fail closed.
 - JWT verification pins `HS256`, issuer, audience, issued-at, expiry, maximum
   lifetime, subject, session version, and `jti`. Never decode-and-trust tokens.
-- JWTs and OAuth state live only in HttpOnly cookies. Never use local storage,
-  session storage, readable cookies, query parameters, or client React state.
+- In the browser, JWTs and OAuth state live only in HttpOnly cookies. Never use
+  local storage, session storage, readable cookies, query parameters, or client
+  React state. The native app's bearer token lives only in the iOS Keychain.
 - JWT/OAuth secrets, passwords/hashes, authorization codes, access/ID tokens,
   signed state, and email addresses are forbidden in logs and audit metadata.
 
@@ -61,6 +77,12 @@ the only trust boundary, and every layer assumes the one before it failed.
   issuer/audience/expiry/email, and provider subject checks.
 - Facebook retains signed state, backend code exchange, `debug_token`, app-id,
   validity/expiry and user-id checks, plus `appsecret_proof` profile retrieval.
+- Apple (website) retains signed state, nonce, backend code exchange with an
+  ES256 client secret from the team key (file path only, never in env values),
+  and identity-token checks against Apple's published keys. Apple answers with a
+  cross-site form POST; that handler only re-issues `state`/`code`/`error` as a
+  same-site GET to the callback, where the usual checks run. Deleting an account
+  may revoke the user's Apple tokens (best effort).
 - Provider JSON is untrusted input and is Zod-parsed. Provider access/ID tokens
   are used transiently and never persisted or returned to the browser.
 - Provider avatar URLs are length-bounded, stored as profile metadata only, and
@@ -100,6 +122,10 @@ the only trust boundary, and every layer assumes the one before it failed.
   this server-side origin check governs whether the request is *processed*.
   Mutations must stay on unsafe methods (POST) so they are always covered — never
   perform a state change on a GET.
+- Reviewed CSRF exceptions: requests with a bearer token and no session cookie
+  (browsers cannot attach that header cross-site), the `/api/auth/mobile/*`
+  sign-in endpoints (they neither read nor set cookies), and Apple's form POST
+  to `/api/auth/oauth/apple/callback` (it only redirects to the GET callback).
 - Security headers (HSTS in prod, `X-Content-Type-Options`, `X-Frame-Options:
   DENY`, `Referrer-Policy`, `Permissions-Policy`, a locked-down `default-src
   'none'` CSP for the JSON API) are set once in

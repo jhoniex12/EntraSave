@@ -25,7 +25,7 @@ Free. No credit card is required to sign up.
 - [Privacy Policy](https://entrasave.com/privacy): what is collected and why, and rights under the Philippine Data Privacy Act of 2012
 - [Terms of Service](https://entrasave.com/terms)
 - [Cookie Policy](https://entrasave.com/cookies): essential cookies only
-- [Data deletion](https://entrasave.com/data-deletion): how to delete an account and its data
+- [Data deletion](https://entrasave.com/data-deletion): how to delete an account and its data (self-service in Manage account, immediate)
 
 ## Contact
 

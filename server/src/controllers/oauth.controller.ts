@@ -2,9 +2,12 @@ import type { Request, Response } from 'express';
 import { OAuthProviderSchema, type OAuthProvider } from '@/schemas/auth.schema';
 import { authService } from '@/services/auth.service';
 import {
+  createMobileTicket,
   createOAuthAuthorization,
   exchangeAndVerifyOAuthCode,
   isOAuthProviderEnabled,
+  MobileChallengeSchema,
+  MOBILE_RETURN_URL,
   oauthFlowCookieName,
   verifyOAuthFlow,
 } from '@/utils/oauth';
@@ -24,25 +27,42 @@ import { env, isProd } from '@/config/env';
  * OAuth helper and AuthService, set/clear the signed flow cookie, and redirect.
  * Account creation/linking decisions stay in AuthService. Post-auth redirects
  * target the React client origin (CLIENT_URL) and only accept local return paths.
+ *
+ * Native app: `?mobile=<S256 challenge>` on the start URL runs the same flow in
+ * the app's ASWebAuthenticationSession; the callback then redirects to
+ * `entrasave://oauth` with a one-time ticket (or an error) instead of setting a
+ * cookie. Only the app holding the challenge's secret can redeem the ticket.
  */
 const FLOW_COOKIE_MAX_AGE_MS = 600 * 1000;
 
 export async function startOAuth(req: Request, res: Response): Promise<void> {
+  const mobileParam = req.query.mobile;
+  const mobile = mobileParam === undefined ? null : MobileChallengeSchema.safeParse(mobileParam);
+  if (mobile && !mobile.success) {
+    redirectToApp(res, 'oauth_failed');
+    return;
+  }
+  const fail = (error: string) => (mobile ? redirectToApp(res, error) : redirectToClient(res, `/sign-in?error=${error}`));
+
   const parsed = OAuthProviderSchema.safeParse(req.params.provider);
   if (!parsed.success || !isOAuthProviderEnabled(parsed.data)) {
-    redirectToClient(res, '/sign-in?error=provider_unavailable');
+    fail('provider_unavailable');
     return;
   }
 
   try {
     await enforceRateLimit('auth.oauth', clientIp(req) ?? 'unknown');
   } catch {
-    redirectToClient(res, '/sign-in?error=rate_limited');
+    fail('rate_limited');
     return;
   }
 
   const returnTo = typeof req.query.returnTo === 'string' ? req.query.returnTo : '/dashboard';
-  const { authorizationUrl, flowCookie } = createOAuthAuthorization(parsed.data, returnTo);
+  const { authorizationUrl, flowCookie } = createOAuthAuthorization(
+    parsed.data,
+    returnTo,
+    mobile?.success ? { mobileChallenge: mobile.data } : undefined,
+  );
   setFlowCookie(res, parsed.data, flowCookie, FLOW_COOKIE_MAX_AGE_MS);
   res.redirect(authorizationUrl);
 }
@@ -120,8 +140,12 @@ export async function oauthCallback(req: Request, res: Response): Promise<void> 
     }
 
     const session = await authService.signInWithOAuth(identity);
-    await setSessionCookie(res, session);
     clearFlowCookie(res, provider);
+    if (flow.mobile) {
+      redirectToApp(res, null, createMobileTicket({ ...session, challenge: flow.mobile }));
+      return;
+    }
+    await setSessionCookie(res, session);
     redirectToClient(res, flow.returnTo);
   } catch (error) {
     logger.warn('auth.oauth.failed', {
@@ -130,7 +154,10 @@ export async function oauthCallback(req: Request, res: Response): Promise<void> 
     });
     clearFlowCookie(res, provider);
     const isConflict = isAppError(error) && error.code === 'CONFLICT';
-    if (flow.link) {
+    if (flow.mobile) {
+      redirectToApp(res, isConflict ? 'account_exists' : appErrorCode(error) === 'VALIDATION' ? 'no_email'
+        : appErrorCode(error) === 'FORBIDDEN' ? 'account_inactive' : 'oauth_failed');
+    } else if (flow.link) {
       redirectToClient(res, `/manage-account?error=${isConflict ? 'link_conflict' : 'link_failed'}`);
     } else {
       // A CONFLICT here means the email already belongs to an existing account
@@ -139,6 +166,33 @@ export async function oauthCallback(req: Request, res: Response): Promise<void> 
       redirectToClient(res, `/sign-in?error=${isConflict ? 'account_exists' : 'oauth_failed'}`);
     }
   }
+}
+
+/**
+ * Apple's website flow answers with a cross-site form POST (response_mode
+ * form_post), which carries no SameSite=Lax cookies. Re-issue the answer as a
+ * top-level GET to the same callback, where the flow cookie (and, for links,
+ * the session) is present and `oauthCallback` runs its usual checks. Only the
+ * protocol fields are passed on; nothing else from the body is trusted.
+ */
+export function appleFormPost(req: Request, res: Response): void {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const query = new URLSearchParams();
+  for (const field of ['state', 'code', 'error'] as const) {
+    const value = body[field];
+    if (typeof value === 'string' && value.length <= 2_048) query.set(field, value);
+  }
+  res.redirect(303, `/api/auth/oauth/apple/callback?${query.toString()}`);
+}
+
+function appErrorCode(error: unknown): string | null {
+  return isAppError(error) ? error.code : null;
+}
+
+/** Back to the native app's ASWebAuthenticationSession with a ticket or an error code. */
+function redirectToApp(res: Response, error: string | null, ticket?: string): void {
+  const query = new URLSearchParams(ticket ? { ticket } : { error: error ?? 'oauth_failed' });
+  res.redirect(`${MOBILE_RETURN_URL}?${query.toString()}`);
 }
 
 /** Append a query string to a local path, respecting any existing `?`. */

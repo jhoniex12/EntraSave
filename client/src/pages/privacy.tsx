@@ -26,12 +26,17 @@ export function PrivacyPage() {
           <li>Your preferences, such as your base currency.</li>
         </LegalList>
 
-        <LegalSubheading>Information from Google or Facebook</LegalSubheading>
+        <LegalSubheading>Information from Google, Facebook or Apple</LegalSubheading>
         <p>
           If you choose to sign in with Google or Facebook, we receive your account identifier with that provider, your
           email address, your name and a link to your profile picture. We ask only for basic sign-in permissions
           (Google: <em>openid, email, profile</em>; Facebook: <em>email, public_profile</em>). We cannot see your Gmail,
           Google Drive, contacts, posts, friends or any other data in those accounts.
+        </p>
+        <p>
+          If you choose to sign in with Apple, we receive your Apple account identifier for EntraSave and your email
+          address, which may be a private relay address if you choose Hide My Email. On the first sign-in, Apple may
+          also share the name you choose to give. We cannot see anything else in your Apple account.
         </p>
 
         <LegalSubheading>Financial records you enter</LegalSubheading>
@@ -84,7 +89,7 @@ export function PrivacyPage() {
         <LegalList>
           <li><strong>Our hosting provider</strong>, which runs the servers and database that store EntraSave data in Singapore.</li>
           <li><strong>Cloudflare</strong>, which delivers the website and protects it from attacks. It processes your IP address and request details when you visit.</li>
-          <li><strong>Google or Facebook</strong>, only if you choose to sign in with them, to complete the sign-in.</li>
+          <li><strong>Google, Facebook or Apple</strong>, only if you choose to sign in with them, to complete the sign-in. If you delete an account that uses Sign in with Apple, we may also ask Apple to end EntraSave&apos;s access.</li>
           <li><strong>Authorities</strong>, if the law requires it or to protect the rights, property or safety of EntraSave, our users or others.</li>
           <li><strong>A successor</strong>, if EntraSave is transferred to another operator. They must continue to protect your information under this policy, and we will tell you before that happens.</li>
         </LegalList>
@@ -121,7 +126,7 @@ export function PrivacyPage() {
         <LegalList>
           <li>We keep your account and records while your account is open.</li>
           <li>Some records you delete in the app, such as transactions and accounts, disappear from your view straight away but stay in our database marked as deleted until your EntraSave account is deleted. Password vault entries and calendar notes you delete are removed immediately.</li>
-          <li>When your EntraSave account is deleted, we delete or anonymise your account and records within 30 days, unless the law requires us to keep something longer. Copies in backups are overwritten in the normal backup cycle.</li>
+          <li>When you delete your EntraSave account yourself, your account and all of its records, including the ones marked as deleted, are erased straight away. If you ask us by email instead, we do it within 30 days. Copies in backups are overwritten in the normal backup cycle.</li>
           <li>Security records are kept only as long as needed to protect the service and investigate misuse.</li>
         </LegalList>
         <p>See <InlineLink to="/data-deletion">how to delete your account</InlineLink>.</p>

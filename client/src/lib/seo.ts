@@ -41,7 +41,7 @@ export const PUBLIC_PAGES: Record<PublicPath, PageMeta> = {
   },
   '/data-deletion': {
     title: 'Delete Your Account and Data | EntraSave',
-    description: 'How to delete your EntraSave account and data, including data linked to Google or Facebook sign-in, and what happens after you ask.',
+    description: 'Delete your EntraSave account and all its data yourself, straight away, including data linked to Google, Facebook or Apple sign-in. Or ask us by email.',
   },
 };
 

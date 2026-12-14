@@ -2,7 +2,7 @@ import { authRepository } from '@/repositories/auth.prisma';
 import type { AuthRepository, OAuthIdentityData } from '@/repositories/auth.repository';
 import type { AuthSessionDTO } from '@/dto/auth.dto';
 import type { OAuthProvider, SignInInput, SignUpInput } from '@/schemas/auth.schema';
-import { ConflictError, ForbiddenError, NotFoundError } from '@/utils/app-error';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@/utils/app-error';
 import { hashPassword, verifyPassword } from '@/utils/password';
 import { logger } from '@/utils/logger';
 
@@ -36,6 +36,12 @@ export class AuthService {
   }
 
   async signInWithOAuth(input: OAuthIdentityData): Promise<AuthSessionDTO> {
+    // Apple shares the email on the first sign-in only. Without one, only an
+    // account already linked to this Apple ID can be signed in to.
+    if (!input.email && !(await this.repo.findByProvider(input.provider, input.providerId))) {
+      const message = `${providerLabel(input.provider)} did not share an email address. Allow EntraSave to see your email and try again.`;
+      throw new ValidationError({ email: [message] }, message);
+    }
     const account = await this.repo.findOrCreateOAuthUser({
       ...input,
       email: input.email.trim().toLowerCase(),
@@ -98,7 +104,7 @@ export class AuthService {
 }
 
 function providerLabel(provider: OAuthProvider): string {
-  return provider === 'google' ? 'Google' : 'Facebook';
+  return { google: 'Google', facebook: 'Facebook', apple: 'Apple' }[provider];
 }
 
 export const authService = new AuthService(authRepository);

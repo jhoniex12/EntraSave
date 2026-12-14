@@ -10,12 +10,32 @@ const SessionClaimsSchema = z.object({
   iat: z.number().int(),
   exp: z.number().int(),
   jti: z.string().uuid(),
+  /** Present on native-app (bearer) sessions only. */
+  cl: z.literal('m').optional(),
 }).strict();
 
 export type SessionClaims = z.infer<typeof SessionClaimsSchema>;
 export const SESSION_COOKIE_NAME = 'entrasave_session';
 
-export async function createSessionToken(input: { userId: string; sessionVersion: number }): Promise<string> {
+/**
+ * `web` sessions travel in the HttpOnly cookie; `mobile` sessions are bearer
+ * tokens held by the native app. The kind is signed into the token so neither
+ * can be replayed through the other channel.
+ */
+export type SessionKind = 'web' | 'mobile';
+
+export function sessionTtlSeconds(kind: SessionKind): number {
+  return kind === 'mobile' ? env.MOBILE_SESSION_TTL_SECONDS : env.SESSION_TTL_SECONDS;
+}
+
+export function sessionKind(claims: SessionClaims): SessionKind {
+  return claims.cl === 'm' ? 'mobile' : 'web';
+}
+
+export async function createSessionToken(
+  input: { userId: string; sessionVersion: number },
+  kind: SessionKind = 'web',
+): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   return sign({
     sub: input.userId,
@@ -23,8 +43,9 @@ export async function createSessionToken(input: { userId: string; sessionVersion
     iss: env.JWT_ISSUER,
     aud: env.JWT_AUDIENCE,
     iat: now,
-    exp: now + env.SESSION_TTL_SECONDS,
+    exp: now + sessionTtlSeconds(kind),
     jti: crypto.randomUUID(),
+    ...(kind === 'mobile' ? { cl: 'm' as const } : {}),
   });
 }
 
@@ -47,7 +68,7 @@ export async function verifySessionToken(token: string): Promise<SessionClaims |
 
     const claims = SessionClaimsSchema.parse(JSON.parse(decodeText(payloadPart)));
     const now = Math.floor(Date.now() / 1000);
-    if (claims.exp <= now || claims.iat > now + 60 || claims.exp - claims.iat > env.SESSION_TTL_SECONDS) {
+    if (claims.exp <= now || claims.iat > now + 60 || claims.exp - claims.iat > sessionTtlSeconds(sessionKind(claims))) {
       return null;
     }
     return claims;

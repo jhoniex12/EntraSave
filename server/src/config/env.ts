@@ -28,6 +28,9 @@ const EnvSchema = z.object({
   JWT_ISSUER: z.string().min(1).default('entrasave'),
   JWT_AUDIENCE: z.string().min(1).default('entrasave-web'),
   SESSION_TTL_SECONDS: z.coerce.number().int().min(300).max(86_400).default(28_800),
+  // Native app sessions (bearer tokens kept in the iOS Keychain). Longer than
+  // the web cookie; logout still ends them through the session version.
+  MOBILE_SESSION_TTL_SECONDS: z.coerce.number().int().min(3_600).max(7_776_000).default(2_592_000),
 
   // Password-vault server secret (at least 32 random bytes, distinct from
   // JWT_SECRET). It peppers PIN verifiers and wraps per-user vault secrets, so
@@ -42,6 +45,16 @@ const EnvSchema = z.object({
   FACEBOOK_APP_ID: z.string().min(1).optional(),
   FACEBOOK_APP_SECRET: z.string().min(1).optional(),
   FACEBOOK_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/).optional(),
+
+  // Sign in with Apple. APPLE_BUNDLE_ID alone enables it in the iOS app (its
+  // identity tokens are checked against Apple's public keys). The website flow
+  // and token revocation also need the Services ID and a Sign in with Apple key
+  // (.p8 file path; the key itself never goes in the environment).
+  APPLE_BUNDLE_ID: z.string().regex(/^[A-Za-z0-9.-]+$/).optional(),
+  APPLE_SERVICES_ID: z.string().regex(/^[A-Za-z0-9.-]+$/).optional(),
+  APPLE_TEAM_ID: z.string().regex(/^[A-Z0-9]{10}$/).optional(),
+  APPLE_KEY_ID: z.string().regex(/^[A-Z0-9]{10}$/).optional(),
+  APPLE_PRIVATE_KEY_FILE: z.string().min(1).optional(),
 
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
 
@@ -76,6 +89,14 @@ const EnvSchema = z.object({
       code: z.ZodIssueCode.custom,
       path: ['VAULT_SECRET'],
       message: 'VAULT_SECRET must not reuse JWT_SECRET',
+    });
+  }
+  const appleWeb = ['APPLE_SERVICES_ID', 'APPLE_TEAM_ID', 'APPLE_KEY_ID', 'APPLE_PRIVATE_KEY_FILE'] as const;
+  if (appleWeb.some((key) => val[key]) && !appleWeb.every((key) => val[key])) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['APPLE_SERVICES_ID'],
+      message: `${appleWeb.join(', ')} must be configured together`,
     });
   }
   if (val.FACEBOOK_APP_ID && !val.FACEBOOK_GRAPH_VERSION) {

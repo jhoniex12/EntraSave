@@ -26,6 +26,8 @@ export const RATE_LIMITS = {
   'account.list': { limit: 120, windowMs: 60_000 },
   'account.reorder': { limit: 60, windowMs: 60_000 },
   'settings.update': { limit: 10, windowMs: 3_600_000 },
+  // Account deletion (wrong-password retries included).
+  'account.erase': { limit: 5, windowMs: 15 * 60_000 },
   'category.create': { limit: 30, windowMs: 60_000 },
   'category.update': { limit: 60, windowMs: 60_000 },
   'category.delete': { limit: 30, windowMs: 60_000 },

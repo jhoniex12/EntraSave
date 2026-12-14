@@ -12,6 +12,7 @@ class PrismaUserRepository implements UserRepository {
         passwordHash: true,
         googleId: true,
         facebookId: true,
+        appleId: true,
       },
     });
   }
@@ -29,6 +30,26 @@ class PrismaUserRepository implements UserRepository {
       where: { id: userId },
       data: { baseCurrency: currency },
     });
+  }
+
+  async deleteUser(userId: string): Promise<void> {
+    // Children first, in dependency order: several relations are NoAction
+    // (SQL Server allows one cascade path), so nothing is left to the cascade.
+    await prisma.$transaction(async (tx) => {
+      const where = { userId };
+      await tx.calendarNoteDone.deleteMany({ where });
+      await tx.calendarNote.deleteMany({ where });
+      await tx.vaultItem.deleteMany({ where });
+      await tx.vaultKey.deleteMany({ where });
+      await tx.budget.deleteMany({ where });
+      await tx.monthlyBalance.deleteMany({ where });
+      await tx.transaction.deleteMany({ where });
+      await tx.account.deleteMany({ where });
+      await tx.category.deleteMany({ where });
+      await tx.userRole.deleteMany({ where });
+      await tx.auditLog.updateMany({ where: { actorUserId: userId }, data: { actorUserId: null } });
+      await tx.user.delete({ where: { id: userId } });
+    }, { timeout: 60_000 });
   }
 }
 

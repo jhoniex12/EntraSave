@@ -5,4 +5,5 @@ export interface UserProfileDTO {
   hasPassword: boolean;
   googleLinked: boolean;
   facebookLinked: boolean;
+  appleLinked: boolean;
 }

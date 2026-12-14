@@ -4,15 +4,19 @@ import { authService } from '@/services/auth.service';
 import { userService } from '@/services/user.service';
 import {
   EmptyAuthSchema,
+  MobileAppleSchema,
+  MobileExchangeSchema,
   SignInSchema,
   SignUpSchema,
   UnlinkProviderSchema,
 } from '@/schemas/auth.schema';
-import { setSessionCookie, clearSessionCookie } from '@/utils/session-cookie';
+import { setSessionCookie, clearSessionCookie, createMobileSession } from '@/utils/session-cookie';
 import { requireAuth } from '@/utils/require-auth';
-import { isOAuthProviderEnabled } from '@/utils/oauth';
-import { isAppError } from '@/utils/app-error';
+import { isOAuthProviderEnabled, redeemMobileTicket } from '@/utils/oauth';
+import { isAppleNativeEnabled, nativeNonce, verifyAppleIdToken } from '@/utils/apple';
+import { ConflictError, ForbiddenError, ServiceUnavailableError, isAppError } from '@/utils/app-error';
 import { ok, fail } from '@/utils/result';
+import { env } from '@/config/env';
 
 /**
  * Auth — controllers (docs/ARCHITECTURE.md §4, SECURITY.md §2). Credential
@@ -105,6 +109,7 @@ export async function me(req: Request, res: Response): Promise<void> {
         hasPassword: profile.hasPassword,
         googleLinked: profile.googleLinked,
         facebookLinked: profile.facebookLinked,
+        appleLinked: profile.appleLinked,
       },
     }));
   } catch (err) {
@@ -124,5 +129,77 @@ export function providers(_req: Request, res: Response): void {
   res.status(200).json(ok({
     googleEnabled: isOAuthProviderEnabled('google'),
     facebookEnabled: isOAuthProviderEnabled('facebook'),
+    /** Website "Continue with Apple". */
+    appleEnabled: isOAuthProviderEnabled('apple'),
+    /** Native Sign in with Apple in the iOS app. */
+    appleNativeEnabled: isAppleNativeEnabled(),
   }));
 }
+
+// ── Native app sign-in (SECURITY.md §2) ──
+// The same account rules as the website, but the session comes back in the
+// body as a bearer token for the app's Keychain; no cookie is set.
+
+export const mobileSignIn = defineRoute({
+  name: 'auth.mobile.signin',
+  authentication: 'public',
+  rateLimit: 'auth.signin',
+  schema: SignInSchema,
+  handler: async ({ input }) => createMobileSession(await authService.signIn(input)),
+  audit: false,
+});
+
+export const mobileSignUp = defineRoute({
+  name: 'auth.mobile.signup',
+  authentication: 'public',
+  rateLimit: 'auth.signup',
+  schema: SignUpSchema,
+  handler: async ({ input }) => createMobileSession(await authService.signUp(input)),
+  audit: false,
+});
+
+/** Redeem the one-time ticket a Google/Facebook/Apple flow started by the app returned. */
+export const mobileExchange = defineRoute({
+  name: 'auth.mobile.exchange',
+  authentication: 'public',
+  rateLimit: 'auth.oauth',
+  schema: MobileExchangeSchema,
+  handler: async ({ input }) => {
+    const session = redeemMobileTicket(input.ticket, input.verifier);
+    if (!session) throw new ForbiddenError('This sign-in has expired. Please try again.');
+    return createMobileSession(session);
+  },
+  audit: false,
+});
+
+/** Native Sign in with Apple: verify Apple's identity token, then sign in or create the account. */
+export const mobileApple = defineRoute({
+  name: 'auth.mobile.apple',
+  authentication: 'public',
+  rateLimit: 'auth.oauth',
+  schema: MobileAppleSchema,
+  handler: async ({ input }) => {
+    if (!isAppleNativeEnabled() || !env.APPLE_BUNDLE_ID) throw new ServiceUnavailableError('Sign in with Apple is not available.');
+    const identity = await verifyAppleIdToken(input.identityToken, {
+      audience: env.APPLE_BUNDLE_ID,
+      nonce: nativeNonce(input.nonce),
+    }).catch(() => {
+      throw new ForbiddenError('Sign in with Apple could not be verified. Please try again.');
+    });
+    const name = [input.givenName, input.familyName].filter(Boolean).join(' ').trim();
+    const session = await authService.signInWithOAuth({
+      provider: 'apple',
+      providerId: identity.sub,
+      email: identity.email ?? '',
+      ...(name ? { displayName: name } : {}),
+    }).catch((error: unknown) => {
+      // Same guidance the website gives for an email that already has an account.
+      if (isAppError(error) && error.code === 'CONFLICT') {
+        throw new ConflictError('An account with this email already exists. Sign in with your email and password, then connect Apple in Manage account on the website.');
+      }
+      throw error;
+    });
+    return createMobileSession(session);
+  },
+  audit: false,
+});

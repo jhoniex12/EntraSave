@@ -18,6 +18,8 @@ Read this file before changing code. Detailed design lives in
   ([docs/PRODUCTION.md](docs/PRODUCTION.md) for hosting and releases).
 - `deploy/nginx/`, `scripts/release.sh`: production web server config and the
   release script used by the `/release` command.
+- `mobile/ios/`: the native iPhone app (SwiftUI). It uses the same `/api` with
+  bearer-token sessions; keep it separate from `client/` and `server/`.
 
 The browser and API are separate trust zones. The client handles presentation,
 navigation, forms, and local interaction state. The server owns authentication,
@@ -63,8 +65,9 @@ decisions to `authService`.
    floating-point arithmetic for persisted money.
 4. Parse every request body with Zod before it reaches a service.
 5. Return DTOs, never Prisma entities or internal ownership fields.
-6. Use the `entrasave_session` HttpOnly cookie. Never expose JWTs to browser
-   JavaScript or store them in local/session storage.
+6. Use the `entrasave_session` HttpOnly cookie on the website. Never expose
+   JWTs to browser JavaScript or store them in local/session storage. The iOS
+   app's bearer token (`/api/auth/mobile/*`) lives only in the iOS Keychain.
 7. Keep RBAC database-backed. Do not put roles or permissions in JWT claims.
 8. Never log or audit passwords, hashes, session tokens, OAuth tokens/codes,
    email addresses, raw request bodies, or money amounts.
@@ -79,7 +82,9 @@ decisions to `authService`.
 
 ## Current product surface
 
-- Credential, Google, and Facebook authentication.
+- Credential, Google, Facebook, and Apple authentication (Apple appears once its
+  environment is configured).
+- Self-service, immediate account deletion (Manage account).
 - Versioned server sessions and profile management.
 - Accounts with opening balances, archiving, and deletion.
 - Per-account currencies with estimated conversion to the base currency

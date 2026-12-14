@@ -2,10 +2,18 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { z } from 'zod';
 import { env } from '@/config/env';
 import type { OAuthProvider } from '@/schemas/auth.schema';
+import { exchangeAppleCode, isAppleWebEnabled, verifyAppleIdToken } from '@/utils/apple';
 
 const FLOW_TTL_SECONDS = 600;
+/** Native-app sign-in tickets are redeemed at once; two minutes is generous. */
+const TICKET_TTL_SECONDS = 120;
+/** Where a native-app flow returns (ASWebAuthenticationSession catches it). */
+export const MOBILE_RETURN_URL = 'entrasave://oauth';
+/** PKCE-style S256 challenge from the native app (base64url SHA-256). */
+export const MobileChallengeSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
 const FlowSchema = z.object({
-  provider: z.enum(['google', 'facebook']),
+  provider: z.enum(['google', 'facebook', 'apple']),
   state: z.string().min(32),
   verifier: z.string().min(43),
   nonce: z.string().min(32),
@@ -17,6 +25,12 @@ const FlowSchema = z.object({
    * tamper-proof; the callback still re-checks it against the live session.
    */
   link: z.string().min(1).optional(),
+  /**
+   * Present only when the native app started the flow: the S256 challenge of a
+   * secret the app keeps. The callback then returns a one-time ticket to the
+   * app instead of setting a cookie, and only that secret can redeem it.
+   */
+  mobile: MobileChallengeSchema.optional(),
 }).strict();
 
 type OAuthFlow = z.infer<typeof FlowSchema>;
@@ -35,7 +49,7 @@ export function oauthFlowCookieName(provider: OAuthProvider): string {
 export function createOAuthAuthorization(
   provider: OAuthProvider,
   returnTo: string,
-  options?: { linkUserId?: string },
+  options?: { linkUserId?: string; mobileChallenge?: string },
 ): {
   authorizationUrl: string;
   flowCookie: string;
@@ -48,13 +62,12 @@ export function createOAuthAuthorization(
     returnTo: safeReturnTo(returnTo),
     exp: Math.floor(Date.now() / 1000) + FLOW_TTL_SECONDS,
     ...(options?.linkUserId ? { link: options.linkUserId } : {}),
+    ...(options?.mobileChallenge ? { mobile: options.mobileChallenge } : {}),
   };
-  return {
-    authorizationUrl: provider === 'google'
-      ? googleAuthorizationUrl(flow)
-      : facebookAuthorizationUrl(flow),
-    flowCookie: signFlow(flow),
-  };
+  const authorizationUrl = provider === 'google'
+    ? googleAuthorizationUrl(flow)
+    : provider === 'facebook' ? facebookAuthorizationUrl(flow) : appleAuthorizationUrl(flow);
+  return { authorizationUrl, flowCookie: signFlow(flow) };
 }
 
 export function verifyOAuthFlow(
@@ -87,15 +100,85 @@ export async function exchangeAndVerifyOAuthCode(
   flow: OAuthFlow,
   code: string,
 ): Promise<VerifiedOAuthIdentity> {
-  return flow.provider === 'google'
-    ? exchangeGoogle(flow, code)
-    : exchangeFacebook(flow, code);
+  if (flow.provider === 'google') return exchangeGoogle(flow, code);
+  if (flow.provider === 'facebook') return exchangeFacebook(flow, code);
+  return exchangeApple(flow, code);
 }
 
+/** Whether the provider's website (redirect) flow is configured. */
 export function isOAuthProviderEnabled(provider: OAuthProvider): boolean {
-  return provider === 'google'
-    ? Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)
-    : Boolean(env.FACEBOOK_APP_ID && env.FACEBOOK_APP_SECRET && env.FACEBOOK_GRAPH_VERSION);
+  if (provider === 'google') return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+  if (provider === 'facebook') return Boolean(env.FACEBOOK_APP_ID && env.FACEBOOK_APP_SECRET && env.FACEBOOK_GRAPH_VERSION);
+  return isAppleWebEnabled();
+}
+
+/** One-time sign-in ticket handed to the native app at the end of a flow. */
+export function createMobileTicket(input: { userId: string; sessionVersion: number; challenge: string }): string {
+  const payload = Buffer.from(JSON.stringify({
+    sub: input.userId,
+    sv: input.sessionVersion,
+    ch: input.challenge,
+    exp: Math.floor(Date.now() / 1000) + TICKET_TTL_SECONDS,
+  })).toString('base64url');
+  return `${payload}.${ticketSignature(payload)}`;
+}
+
+const TicketSchema = z.object({
+  sub: z.string().min(1),
+  sv: z.number().int().nonnegative(),
+  ch: MobileChallengeSchema,
+  exp: z.number().int(),
+}).strict();
+
+/**
+ * Redeem a ticket with the app's secret (its SHA-256 must match the challenge
+ * the flow started with). Returns null when anything does not match.
+ */
+export function redeemMobileTicket(ticket: string, verifier: string): { userId: string; sessionVersion: number } | null {
+  const separator = ticket.lastIndexOf('.');
+  if (separator < 1) return null;
+  const payload = ticket.slice(0, separator);
+  const supplied = Buffer.from(ticket.slice(separator + 1));
+  const expected = Buffer.from(ticketSignature(payload));
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return null;
+  try {
+    const claims = TicketSchema.parse(JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')));
+    const challenge = Buffer.from(createHash('sha256').update(verifier).digest('base64url'));
+    const wanted = Buffer.from(claims.ch);
+    if (claims.exp <= Math.floor(Date.now() / 1000)) return null;
+    if (challenge.length !== wanted.length || !timingSafeEqual(challenge, wanted)) return null;
+    return { userId: claims.sub, sessionVersion: claims.sv };
+  } catch {
+    return null;
+  }
+}
+
+function ticketSignature(payload: string): string {
+  return createHmac('sha256', env.JWT_SECRET).update(`oauth-mobile-ticket:${payload}`).digest('base64url');
+}
+
+function appleAuthorizationUrl(flow: OAuthFlow): string {
+  if (!isAppleWebEnabled() || !env.APPLE_SERVICES_ID) throw new Error('Sign in with Apple is not configured');
+  const url = new URL('https://appleid.apple.com/auth/authorize');
+  // Asking for the email scope requires form_post: Apple answers with a
+  // cross-site POST that the callback turns into a same-site GET.
+  url.search = new URLSearchParams({
+    client_id: env.APPLE_SERVICES_ID,
+    redirect_uri: callbackUrl('apple'),
+    response_type: 'code',
+    response_mode: 'form_post',
+    scope: 'email',
+    state: flow.state,
+    nonce: flow.nonce,
+  }).toString();
+  return url.toString();
+}
+
+async function exchangeApple(flow: OAuthFlow, code: string): Promise<VerifiedOAuthIdentity> {
+  if (!env.APPLE_SERVICES_ID) throw new Error('Sign in with Apple is not configured');
+  const { idToken } = await exchangeAppleCode(code, env.APPLE_SERVICES_ID, callbackUrl('apple'));
+  const identity = await verifyAppleIdToken(idToken, { audience: env.APPLE_SERVICES_ID, nonce: flow.nonce });
+  return { provider: 'apple', providerId: identity.sub, email: identity.email ?? '' };
 }
 
 function googleAuthorizationUrl(flow: OAuthFlow): string {

@@ -7,8 +7,8 @@ const COOKIES = [
     lasts: 'Up to 8 hours, or until you sign out',
   },
   {
-    name: 'entrasave_oauth_google, entrasave_oauth_facebook',
-    purpose: 'Protects Google or Facebook sign-in against forged requests. Set only while you sign in with that provider.',
+    name: 'entrasave_oauth_google, entrasave_oauth_facebook, entrasave_oauth_apple',
+    purpose: 'Protects Google, Facebook or Apple sign-in against forged requests. Set only while you sign in with that provider.',
     lasts: '10 minutes, removed once sign-in finishes',
   },
 ];
@@ -53,9 +53,9 @@ export function CookiesPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="Google and Facebook sign-in">
+      <LegalSection title="Google, Facebook and Apple sign-in">
         <p>
-          If you choose to sign in with Google or Facebook, you are sent to that provider&apos;s website, which may set its
+          If you choose to sign in with Google, Facebook or Apple, you are sent to that provider&apos;s website, which may set its
           own cookies under its own policies. EntraSave does not control those cookies.
         </p>
       </LegalSection>
