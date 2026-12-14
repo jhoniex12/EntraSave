@@ -145,6 +145,8 @@ export interface NoteDTO {
 export interface NoteOccurrenceDTO extends NoteDTO {
   /** "YYYY-MM-DD" day of this occurrence. */
   date: string;
+  /** Whether this occurrence has been ticked off (each month separately). */
+  done: boolean;
 }
 
 export interface Page<T> {

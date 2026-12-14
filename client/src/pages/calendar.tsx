@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader, Skeleton, primaryAction } from '@/components/ui';
 import { Modal } from '@/components/modal';
@@ -117,6 +117,28 @@ export function CalendarPage() {
 
   useEffect(() => { void loadNotes(); }, [loadNotes]);
 
+  // Ticking is optimistic: the note strikes through at once and reverts if the
+  // server refuses. Taps on an occurrence whose request is still in flight are
+  // ignored, so two quick taps cannot reach the server out of order.
+  const pendingTicks = useRef(new Set<string>());
+  const toggleDone = useCallback(async (note: NoteOccurrenceDTO) => {
+    const key = `${note.id}|${note.date}`;
+    if (pendingTicks.current.has(key)) return;
+    pendingTicks.current.add(key);
+    const set = (done: boolean) => setNotes((list) => list.map((n) => (n.id === note.id && n.date === note.date ? { ...n, done } : n)));
+    set(!note.done);
+    setNotesError(null);
+    try {
+      await api.notes.setDone({ id: note.id, date: note.date, done: !note.done });
+    } catch (err) {
+      set(note.done);
+      setNotesError(err instanceof ApiError ? err.message : 'Failed to update the note.');
+    } finally {
+      pendingTicks.current.delete(key);
+    }
+  }, []);
+  const doneCount = notes.filter((n) => n.done).length;
+
   useEffect(() => {
     const next = new URLSearchParams();
     next.set('month', `${year}-${String(month + 1).padStart(2, '0')}`);
@@ -187,7 +209,7 @@ export function CalendarPage() {
         </div>
         <p className="mt-2 px-1 text-[11px] text-muted sm:text-xs">
           {loading ? 'Loading…' : `${entryCount} transaction${entryCount === 1 ? '' : 's'} on ${activeDays} day${activeDays === 1 ? '' : 's'}`}
-          {notes.length > 0 && ` · ${notes.length} note${notes.length === 1 ? '' : 's'}`}
+          {notes.length > 0 && ` · ${notes.length} note${notes.length === 1 ? '' : 's'}${doneCount ? `, ${doneCount} done` : ''}`}
           {summary?.ratesAsOf && ` · Month totals in ${currency}, other currencies estimated at rates from ${formatRateDate(summary.ratesAsOf)}.`}
         </p>
       </section>
@@ -237,7 +259,7 @@ export function CalendarPage() {
         <span>Day totals are shown in each transaction's own currency.</span>
       </div>
 
-      <NotesPanel notes={notes} month={month} onOpen={setOpenDay} />
+      <NotesPanel notes={notes} month={month} onOpen={setOpenDay} onToggleDone={toggleDone} />
 
       {selected && (
         <DayDialog
@@ -245,6 +267,7 @@ export function CalendarPage() {
           notes={notesByDay.get(selected.key) ?? []}
           describe={describe}
           accountId={accountId}
+          onToggleDone={toggleDone}
           onNotesChanged={loadNotes}
           onClose={() => setOpenDay(null)}
         />
@@ -268,8 +291,8 @@ function DayCell({ cell, day, notes, isToday, isFuture, loading, borders, descri
   const totals = day ? [...day.totals] : [];
   const single = totals.length === 1 ? totals[0] : undefined;
   const net = single ? single[1].income - single[1].expense : 0n;
-  const lines: Array<{ tone: Tone | 'note'; title: string; repeat?: boolean }> = [
-    ...notes.map((n) => ({ tone: 'note' as const, title: n.title, repeat: n.repeat === 'MONTHLY' })),
+  const lines: Array<{ tone: Tone | 'note'; title: string; repeat?: boolean; done?: boolean }> = [
+    ...notes.map((n) => ({ tone: 'note' as const, title: n.title, repeat: n.repeat === 'MONTHLY', done: n.done })),
     ...entries.map(describe),
   ];
   const parts = [
@@ -294,14 +317,14 @@ function DayCell({ cell, day, notes, isToday, isFuture, loading, borders, descri
         <>
           {/* Phone: coloured dots, one per line. */}
           <span className="flex flex-wrap gap-0.5 px-0.5 sm:hidden" aria-hidden>
-            {lines.slice(0, 4).map((v, i) => <span key={i} className={`size-1.5 rounded-full ${DOT[v.tone]}`} />)}
+            {lines.slice(0, 4).map((v, i) => <span key={i} className={`size-1.5 rounded-full ${v.done ? 'bg-muted/40' : DOT[v.tone]}`} />)}
           </span>
           {/* Larger screens: notes, then the first entries by name. */}
           <ul className="hidden min-w-0 space-y-0.5 sm:block">
             {lines.slice(0, CELL_PREVIEW).map((v, i) => v.tone === 'note' ? (
-              <li key={i} className="flex min-w-0 items-center gap-1 rounded-md bg-warn/15 px-1 text-[12px] font-medium leading-5 text-ink">
-                {v.repeat ? <RepeatIcon className="size-3 shrink-0 text-warn" /> : <NoteIcon className="size-3 shrink-0 text-warn" />}
-                <span className="truncate">{v.title}</span>
+              <li key={i} className={`flex min-w-0 items-center gap-1 rounded-md px-1 text-[12px] font-medium leading-5 ${v.done ? 'bg-soft text-muted' : 'bg-warn/15 text-ink'}`}>
+                {v.done ? <CheckIcon className="size-3 shrink-0 text-money" /> : v.repeat ? <RepeatIcon className="size-3 shrink-0 text-warn" /> : <NoteIcon className="size-3 shrink-0 text-warn" />}
+                <span className={`truncate ${v.done ? 'line-through' : ''}`}>{v.title}</span>
               </li>
             ) : (
               <li key={i} className="flex min-w-0 items-center gap-1.5 text-[12px] leading-5 text-ink-2">
@@ -327,7 +350,7 @@ function DayCell({ cell, day, notes, isToday, isFuture, loading, borders, descri
 }
 
 /** The month's notes as a list: the readable view on phones, where cells show dots. */
-function NotesPanel({ notes, month, onOpen }: { notes: NoteOccurrenceDTO[]; month: number; onOpen: (day: string) => void }) {
+function NotesPanel({ notes, month, onOpen, onToggleDone }: { notes: NoteOccurrenceDTO[]; month: number; onOpen: (day: string) => void; onToggleDone: (note: NoteOccurrenceDTO) => void }) {
   return (
     <section className="rounded-[20px] border border-line bg-card shadow-panel">
       <header className="px-4 pt-4 sm:px-5">
@@ -337,15 +360,16 @@ function NotesPanel({ notes, month, onOpen }: { notes: NoteOccurrenceDTO[]; mont
       {notes.length > 0 && (
         <ul className="-mt-2 divide-y divide-line px-2 pb-2 sm:px-3">
           {notes.map((note) => (
-            <li key={`${note.id}-${note.date}`}>
+            <li key={`${note.id}-${note.date}`} className="flex items-center gap-1">
+              <DoneToggle note={note} onToggle={() => onToggleDone(note)} />
               <button type="button" onClick={() => onOpen(note.date)} className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-soft">
                 <span className="w-10 shrink-0 text-center">
                   <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted">{shortWeekday(note.date)}</span>
                   <span className="block text-lg font-semibold leading-none tabular-nums text-ink">{Number(note.date.slice(8))}</span>
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-ink">{note.title}</span>
-                  {note.details && <span className="block truncate text-[13px] text-muted">{note.details}</span>}
+                  <span className={`block truncate text-sm font-medium ${note.done ? 'text-muted line-through' : 'text-ink'}`}>{note.title}</span>
+                  {note.details && <span className={`block truncate text-[13px] text-muted ${note.done ? 'line-through' : ''}`}>{note.details}</span>}
                 </span>
                 {note.repeat === 'MONTHLY' && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warn/15 px-2 py-0.5 text-[11px] font-semibold text-ink-2"><RepeatIcon className="size-3 text-warn" />Monthly</span>}
               </button>
@@ -359,11 +383,12 @@ function NotesPanel({ notes, month, onOpen }: { notes: NoteOccurrenceDTO[]; mont
 
 type DialogMode = { kind: 'view' } | { kind: 'new' } | { kind: 'edit'; note: NoteOccurrenceDTO } | { kind: 'delete'; note: NoteOccurrenceDTO };
 
-function DayDialog({ day, notes, describe, accountId, onNotesChanged, onClose }: {
+function DayDialog({ day, notes, describe, accountId, onToggleDone, onNotesChanged, onClose }: {
   day: Day;
   notes: NoteOccurrenceDTO[];
   describe: (entry: DayEntry) => EntryView;
   accountId: string;
+  onToggleDone: (note: NoteOccurrenceDTO) => void;
   onNotesChanged: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -414,15 +439,16 @@ function DayDialog({ day, notes, describe, accountId, onNotesChanged, onClose }:
           ) : (
             <ul className="space-y-2">
               {notes.map((note) => (
-                <li key={note.id} className="rounded-2xl border border-warn/30 bg-warn/[0.07] p-3 sm:p-4">
-                  <div className="flex items-start gap-3">
-                    <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-warn/20 text-warn">
-                      {note.repeat === 'MONTHLY' ? <RepeatIcon className="size-4" /> : <NoteIcon className="size-4" />}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="break-words text-sm font-semibold text-ink">{note.title}</p>
-                      <p className="mt-0.5 text-[12px] text-muted">{repeatLabel(note)}</p>
-                      {note.details && <p className="mt-2 whitespace-pre-wrap break-words text-[13px] text-ink-2">{note.details}</p>}
+                <li key={note.id} className={`rounded-2xl border p-3 sm:p-4 ${note.done ? 'border-line bg-soft/60' : 'border-warn/30 bg-warn/[0.07]'}`}>
+                  <div className="flex items-start gap-2">
+                    <DoneToggle note={note} onToggle={() => onToggleDone(note)} />
+                    <div className="min-w-0 flex-1 pt-2.5">
+                      <p className={`break-words text-sm font-semibold ${note.done ? 'text-muted line-through' : 'text-ink'}`}>{note.title}</p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-muted">
+                        {note.done && <span className="font-semibold text-money">Done</span>}
+                        <span className="inline-flex items-center gap-1">{note.repeat === 'MONTHLY' && <RepeatIcon className="size-3 text-warn" />}{repeatLabel(note)}</span>
+                      </p>
+                      {note.details && <p className={`mt-2 whitespace-pre-wrap break-words text-[13px] ${note.done ? 'text-muted line-through' : 'text-ink-2'}`}>{note.details}</p>}
                     </div>
                   </div>
                   <div className="mt-2 flex justify-end gap-1">
@@ -674,6 +700,29 @@ function Legend({ className, label }: { className: string; label: string }) {
 function EntryIcon({ tone }: { tone: Tone }) {
   const d = tone === 'income' ? 'M12 19V5M5 12l7-7 7 7' : tone === 'expense' ? 'M12 5v14M19 12l-7 7-7-7' : 'M4 7h11M4 7l3-3M4 7l3 3M20 17H9M20 17l-3-3M20 17l-3 3';
   return <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
+}
+
+/** Round tick box for a note occurrence; a 44px target around a 24px circle. */
+function DoneToggle({ note, onToggle }: { note: NoteOccurrenceDTO; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={note.done}
+      aria-label={`Done: ${note.title}`}
+      title={note.done ? 'Mark as not done' : 'Mark as done'}
+      onClick={onToggle}
+      className="group/tick grid size-11 shrink-0 touch-manipulation place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-money/50"
+    >
+      <span className={`grid size-6 place-items-center rounded-full border-2 transition ${note.done ? 'border-money bg-money text-on-money' : 'border-warn/70 bg-card text-transparent group-hover/tick:text-warn'}`}>
+        <CheckIcon className="size-3.5" />
+      </span>
+    </button>
+  );
+}
+
+function CheckIcon({ className }: { className: string }) {
+  return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 }
 
 function NoteIcon({ className }: { className: string }) {

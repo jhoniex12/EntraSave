@@ -99,7 +99,8 @@ decisions to `authService`.
 - Budgets page (monthly performance by category).
 - Calendar page: a month grid of each day's transactions and transfers, with a
   dialog showing the full detail of a selected day, plus calendar notes and
-  monthly reminders (shown in the app only; no email or push notifications).
+  monthly reminders that can be ticked off per occurrence (shown in the app
+  only; no email or push notifications).
 - Public landing page and privacy, terms, cookies, and data-deletion pages,
   prerendered at build time with per-page metadata, JSON-LD, sitemap,
   robots.txt, and llms.txt.

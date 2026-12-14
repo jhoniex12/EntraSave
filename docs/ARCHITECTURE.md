@@ -306,8 +306,11 @@ Row ownership is enforced independently in repository predicates using
 - `MonthlyBalance`: optional user-set starting balance for a zero-based
   year/month pair.
 - `CalendarNote`: a user's note or reminder on a `DATE` day: a title, optional
-  `details`, and `repeat` (`NONE` or `MONTHLY`). Deleted outright; nothing
-  references it.
+  `details`, and `repeat` (`NONE` or `MONTHLY`). Deleted outright, together
+  with its `CalendarNoteDone` rows.
+- `CalendarNoteDone`: one ticked-off occurrence, keyed by note and day, so each
+  month of a monthly reminder is done separately. Its note relation is NoAction
+  (the single cascade path runs from `User`).
 
 ### Password vault
 
@@ -370,12 +373,14 @@ grouped by their stored UTC date. Transfers show once per `transferId`; day
 totals stay per currency and leave transfers out. Selecting a day opens a dialog
 with the day's notes and the full detail of its transactions.
 
-Notes (`POST /notes/list|create|update|delete`, permissions `notes.read` and
-`notes.write`) are pinned to a day. `/notes/list` takes a zero-based month and
+Notes (`POST /notes/list|create|update|delete|done`, permissions `notes.read`
+and `notes.write`) are pinned to a day. `/notes/list` takes a zero-based month and
 returns each note's occurrence in it: a `MONTHLY` note falls on its start day of
-the month, or on the last day of shorter months. Editing or deleting a monthly
-note changes the whole series. Notes appear only in the app: nothing is emailed
-or pushed. Audit records hold the note id, never its text. A user can keep up
+the month, or on the last day of shorter months, with a `done` flag for that
+occurrence. `/notes/done` ticks or unticks one occurrence; the server rejects a
+day the note does not fall on. Editing or deleting a monthly note changes the
+whole series; moving its date or changing its repeat clears its ticks. Notes
+appear only in the app: nothing is emailed or pushed. Audit records hold the note id, never its text. A user can keep up
 to 2,000 notes.
 
 ### Dashboard
@@ -478,7 +483,7 @@ Important indexes include:
 - budget owner/period and owner/category/period uniqueness;
 - monthly-balance owner/year/month uniqueness;
 - vault item owner/creation time;
-- calendar note owner/date;
+- calendar note owner/date, and completed occurrence owner/date;
 - audit actor/target/action with time.
 
 Dashboard and budget reporting use database aggregates/grouping rather than

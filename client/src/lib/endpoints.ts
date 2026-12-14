@@ -130,6 +130,9 @@ export const api = {
     update: (input: { id: string; date?: string; title?: string; details?: string | null; repeat?: 'NONE' | 'MONTHLY' }) =>
       post<NoteDTO>('/notes/update', input),
     remove: (id: string) => post<{ id: string }>('/notes/delete', { id }),
+    /** Tick or untick one occurrence (`date` is the occurrence's day). */
+    setDone: (input: { id: string; date: string; done: boolean }) =>
+      post<{ id: string; date: string; done: boolean }>('/notes/done', input),
   },
 
   balances: {

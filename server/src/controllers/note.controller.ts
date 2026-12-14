@@ -1,6 +1,6 @@
 import { defineRoute } from '@/utils/define-route';
 import { noteService } from '@/services/note.service';
-import { CreateNoteSchema, DeleteNoteSchema, ListNotesSchema, UpdateNoteSchema } from '@/schemas/note.schema';
+import { CreateNoteSchema, DeleteNoteSchema, ListNotesSchema, SetNoteDoneSchema, UpdateNoteSchema } from '@/schemas/note.schema';
 
 /**
  * Calendar notes — controllers (docs/ARCHITECTURE.md §8). Owner-scoped via
@@ -40,4 +40,13 @@ export const deleteNote = defineRoute({
   schema: DeleteNoteSchema,
   handler: ({ ctx, input }) => noteService.remove(ctx, input.id),
   audit: ({ input }) => ({ action: 'note.delete', resourceType: 'note', resourceId: input.id }),
+});
+
+export const setNoteDone = defineRoute({
+  name: 'note.done',
+  permission: 'notes.write',
+  rateLimit: 'note.write',
+  schema: SetNoteDoneSchema,
+  handler: ({ ctx, input }) => noteService.setDone(ctx, input),
+  audit: ({ input }) => ({ action: 'note.done', resourceType: 'note', resourceId: input.id, metadata: { done: input.done } }),
 });

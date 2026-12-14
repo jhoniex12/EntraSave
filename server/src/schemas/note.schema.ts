@@ -47,3 +47,11 @@ export const ListNotesSchema = z.object({
   month: z.number().int().min(0).max(11),
 }).strict();
 export type ListNotesInput = z.infer<typeof ListNotesSchema>;
+
+/** Tick or untick one occurrence of a note (for MONTHLY notes, one month). */
+export const SetNoteDoneSchema = z.object({
+  id: z.string().cuid(),
+  date: Day,
+  done: z.boolean(),
+}).strict();
+export type SetNoteDoneInput = z.infer<typeof SetNoteDoneSchema>;

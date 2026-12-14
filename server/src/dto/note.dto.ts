@@ -19,6 +19,14 @@ export interface NoteDTO {
 export interface NoteOccurrenceDTO extends NoteDTO {
   /** The day this occurrence falls on ("YYYY-MM-DD"). */
   date: string;
+  /** Whether this occurrence has been ticked off. */
+  done: boolean;
+}
+
+export interface NoteDoneDTO {
+  id: string;
+  date: string;
+  done: boolean;
 }
 
 export function toNoteDTO(note: NoteRecord): NoteDTO {

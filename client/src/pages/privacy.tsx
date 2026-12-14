@@ -40,7 +40,7 @@ export function PrivacyPage() {
           <li>Accounts: name, type, currency, opening balance and whether the account is archived.</li>
           <li>Transactions and transfers: amount, currency, date, account, category, description and notes.</li>
           <li>Categories, monthly budgets and any starting balances you set for a month.</li>
-          <li>Calendar notes and reminders: the date, title, optional details and whether the note repeats monthly.</li>
+          <li>Calendar notes and reminders: the date, title, optional details, whether the note repeats monthly and the days you mark it done.</li>
         </LegalList>
 
         <LegalSubheading>Password vault</LegalSubheading>
