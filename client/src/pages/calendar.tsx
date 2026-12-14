@@ -298,7 +298,7 @@ function DayCell({ cell, day, notes, isToday, isFuture, loading, borders, descri
   const net = single ? single[1].income - single[1].expense : 0n;
   const lines: Array<{ tone: Tone | 'note'; title: string; repeat?: boolean; done?: boolean }> = [
     ...notes.map((n) => ({ tone: 'note' as const, title: n.title, repeat: n.repeat === 'MONTHLY', done: n.done })),
-    ...entries.map(describe),
+    ...withoutNoted(entries.map(describe), notes),
   ];
   const parts = [
     notes.length ? `${notes.length} note${notes.length === 1 ? '' : 's'}` : '',
@@ -658,6 +658,23 @@ interface EntryView {
 const DOT: Record<Tone | 'note', string> = { note: 'bg-warn', income: 'bg-money', expense: 'bg-down', transfer: 'bg-ink-2/50' };
 const CHIP: Record<Tone, string> = { income: 'bg-money/10 text-money', expense: 'bg-down/10 text-down', transfer: 'bg-soft text-ink-2' };
 const AMOUNT: Record<Tone, string> = { income: 'text-money', expense: 'text-down', transfer: 'text-ink-2' };
+
+/**
+ * The day's entries minus those a note on the same day already stands for: a
+ * note made with "Add as note" carries the transaction's name, and the cell
+ * would otherwise list the same thing twice. Each note hides at most one entry.
+ */
+function withoutNoted(views: EntryView[], notes: NoteOccurrenceDTO[]): EntryView[] {
+  const key = (title: string) => title.trim().slice(0, 120).toLowerCase();
+  const noted = new Map<string, number>();
+  for (const n of notes) noted.set(key(n.title), (noted.get(key(n.title)) ?? 0) + 1);
+  return views.filter((v) => {
+    const left = noted.get(key(v.title)) ?? 0;
+    if (left === 0) return true;
+    noted.set(key(v.title), left - 1);
+    return false;
+  });
+}
 
 /**
  * A new note's starting text from a transaction: its name as the title, and its
