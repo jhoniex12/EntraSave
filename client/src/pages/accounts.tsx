@@ -2,7 +2,7 @@ import { PageHeader, primaryAction } from '@/components/ui';
 import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { api } from '@/lib/endpoints';
 import { ApiError } from '@/lib/api';
-import type { AccountSummaryDTO } from '@/lib/types';
+import type { AccountBalancesDTO, AccountSummaryDTO } from '@/lib/types';
 import { ACCOUNT_TYPES } from '@/lib/types';
 import { accountTypeLabel, formatMoney, formatRate, formatRateDate, SUPPORTED_CURRENCIES } from '@/lib/format';
 import { Modal } from '@/components/modal';
@@ -17,6 +17,7 @@ type Dialog =
 export function AccountsPage() {
   const { user } = useAuth();
   const [accounts, setAccounts] = useState<AccountSummaryDTO[]>([]);
+  const [currencyBalances, setCurrencyBalances] = useState<AccountBalancesDTO['balances']>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -31,7 +32,13 @@ export function AccountsPage() {
   async function load() {
     setError(null);
     try {
-      setAccounts(await api.accounts.summary(true));
+      // The per-currency totals are best effort: the list still loads without them.
+      const [nextAccounts, nextBalances] = await Promise.all([
+        api.accounts.summary(true),
+        api.accounts.balances().catch(() => null),
+      ]);
+      setAccounts(nextAccounts);
+      setCurrencyBalances(nextBalances?.balances ?? []);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to load accounts.');
     } finally {
@@ -121,6 +128,7 @@ export function AccountsPage() {
         <div className="rounded-3xl border border-dashed border-neutral-300 bg-white px-6 py-12 text-center"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-xl text-emerald-600">$</div><p className="mt-4 font-medium text-neutral-800">No accounts yet</p><p className="mt-1 text-sm text-neutral-500">Use the “Add account” button above to create your first one.</p></div>
       ) : (
         <>
+        <CurrencyBalances balances={currencyBalances} />
         <ExchangeRates accounts={accounts} baseCurrency={user?.baseCurrency ?? 'AUD'} />
         {accounts.length > 1 && <p className="mb-3 text-xs text-neutral-400">Drag the ⋮⋮ handle to reorder your accounts.</p>}
         <ul className="space-y-3">
@@ -294,6 +302,33 @@ function AccountCard({ account: a, baseCurrency, onEdit, gripProps, dragging }: 
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Total balance held in each currency, in that currency (no conversion), e.g.
+ * "AUD A$1,200.00 · PHP ₱50,000.00". Hidden unless more than one currency is held.
+ */
+function CurrencyBalances({ balances }: { balances: AccountBalancesDTO['balances'] }) {
+  if (balances.length < 2) return null;
+  return (
+    <div className="mb-4 rounded-2xl border border-line bg-card px-4 py-3 shadow-panel">
+      <span
+        tabIndex={0}
+        className="text-[13px] text-ink-2 outline-none focus-visible:ring-2 focus-visible:ring-money/40"
+        data-tip="Current balance of all your accounts, including archived ones, totalled in each currency. Amounts are not converted."
+      >
+        Balance by currency
+      </span>
+      <ul className="mt-2 grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 lg:grid-cols-4">
+        {balances.map((row) => (
+          <li key={row.currency} className="flex min-w-0 items-baseline justify-between gap-3 rounded-lg bg-soft px-3 py-2">
+            <span className="text-[12px] font-medium text-muted">{row.currency}</span>
+            <span className={`min-w-0 truncate text-[14px] font-semibold tnum ${row.amount.startsWith('-') ? 'text-down' : 'text-ink'}`} title={formatMoney(row.amount, row.currency)}>{formatMoney(row.amount, row.currency)}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

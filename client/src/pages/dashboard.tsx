@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '@/lib/endpoints';
 import { ApiError } from '@/lib/api';
-import type { AccountSummaryDTO, BudgetStatusDTO, CategoryDTO, DashboardSummaryDTO, TransactionDTO } from '@/lib/types';
+import type { AccountBalancesDTO, AccountSummaryDTO, BudgetStatusDTO, CategoryDTO, DashboardSummaryDTO, TransactionDTO } from '@/lib/types';
 import { formatMoney, formatMoneyShort, formatRateDate, formatSignedMoney } from '@/lib/format';
 import { useAuth } from '@/auth/auth-context';
 import { Segmented, Skeleton } from '@/components/ui';
@@ -22,6 +22,7 @@ export function DashboardPage() {
   const [categories, setCategories] = useState<CategoryDTO[]>([]);
   const [recent, setRecent] = useState<TransactionDTO[]>([]);
   const [budgets, setBudgets] = useState<BudgetStatusDTO[]>([]);
+  const [currencyBalances, setCurrencyBalances] = useState<AccountBalancesDTO['balances']>([]);
   const [period, setPeriod] = useState<Period>('month');
   const [accountId, setAccountId] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +63,14 @@ export function DashboardPage() {
     setYear(thisYear);
     setMonth(thisMonth);
   }
+
+  // Today's balance per currency (shown under the total when more than one is
+  // held). Best effort: the dashboard still loads without it.
+  useEffect(() => {
+    api.accounts.balances()
+      .then((result) => setCurrencyBalances(result.balances))
+      .catch(() => setCurrencyBalances([]));
+  }, []);
 
   // Accounts, categories and budgets don't depend on the account filter.
   useEffect(() => {
@@ -183,6 +192,10 @@ export function DashboardPage() {
   const avg = (total: string) => formatMoneyShort(String(Number(total) / monthsSoFar), currency);
   const scope = accountId ? accountName.get(accountId) ?? 'this account' : 'all accounts';
   const scopeTip = accountId ? '' : ' Transfers between your accounts are excluded.';
+  const byCurrency = !accountId && currencyBalances.length > 1 ? currencyBalances : [];
+  const byCurrencyTip = byCurrency.length > 0
+    ? ` Held in each currency: ${byCurrency.map((row) => formatMoney(row.amount, row.currency)).join(', ')}.`
+    : '';
 
   return (
     <div className="min-w-0 space-y-5 pb-10 sm:space-y-6">
@@ -199,8 +212,9 @@ export function DashboardPage() {
             icon={KpiIcons.balance}
             value={formatMoneyShort(summary.totalBalance, currency)}
             exact={formatMoney(summary.totalBalance, currency)}
-            tip={`Current balance of ${scope}${summary.ratesAsOf ? ', converted at estimated rates' : ''}.`}
+            tip={`Current balance of ${scope}${summary.ratesAsOf ? ', converted at estimated rates' : ''}.${byCurrencyTip}`}
             footer={accountId ? (accountName.get(accountId) ?? 'This account') : `${summary.accountCount} account${summary.accountCount === 1 ? '' : 's'}`}
+            breakdown={byCurrency.map((row) => ({ key: row.currency, label: row.currency, value: formatMoneyShort(row.amount, row.currency) }))}
           />
           <KpiTile
             label="Income"

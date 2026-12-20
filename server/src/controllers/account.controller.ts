@@ -6,6 +6,7 @@ import {
   DeleteAccountSchema,
   ListAccountsSchema,
   ReorderAccountsSchema,
+  AccountBalancesSchema,
 } from '@/schemas/account.schema';
 
 /**
@@ -29,6 +30,15 @@ export const accountSummary = defineRoute({
   rateLimit: 'account.list',
   schema: ListAccountsSchema,
   handler: ({ ctx, input }) => accountService.listWithSummary(ctx, input),
+  audit: false,
+});
+
+export const accountBalances = defineRoute({
+  name: 'account.balances',
+  permission: 'accounts.read',
+  rateLimit: 'account.list',
+  schema: AccountBalancesSchema,
+  handler: ({ ctx }) => accountService.balancesByCurrency(ctx),
   audit: false,
 });
 

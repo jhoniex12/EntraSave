@@ -33,6 +33,16 @@ export interface AccountSummaryDTO extends AccountDTO {
   ratesAsOf: string | null;
 }
 
+/**
+ * Current balance held in each currency, in that currency's own units (never
+ * converted), across every account including archived ones (matching the
+ * dashboard's total balance). The base currency comes first, then by code.
+ */
+export interface AccountBalancesDTO {
+  baseCurrency: string;
+  balances: Array<{ currency: string; amount: string }>;
+}
+
 export function toAccountDTO(account: Account): AccountDTO {
   return {
     id: account.id,

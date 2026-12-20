@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react';
 
 /** Each figure keeps the comparison neutral while the period is still in progress. */
-export function KpiTile({ label, value, exact, tip, footer, icon, tone = 'neutral', className = '' }: {
+export function KpiTile({ label, value, exact, tip, footer, breakdown, icon, tone = 'neutral', className = '' }: {
   label: string;
   value: string;
   /** Exact value, shown in the tooltip when `value` is rounded. */
   exact?: string;
   tip?: string;
   footer?: ReactNode;
+  /** Optional label/value rows under the footer (e.g. the balance held in each currency). */
+  breakdown?: Array<{ key: string; label: string; value: string }>;
   icon: ReactNode;
   tone?: 'neutral' | 'down' | 'balance' | 'income' | 'expense';
   className?: string;
@@ -39,6 +41,16 @@ export function KpiTile({ label, value, exact, tip, footer, icon, tone = 'neutra
         {value}
       </p>
       <div className={`mt-1 truncate text-xs tnum ${balance ? 'opacity-80' : 'text-muted'}`}>{footer ?? ' '}</div>
+      {breakdown && breakdown.length > 0 && (
+        <ul className={`mt-3 space-y-1 border-t pt-2.5 text-xs tnum ${balance ? 'border-on-forest/20' : 'border-line'}`}>
+          {breakdown.map((row) => (
+            <li key={row.key} className="flex min-w-0 items-baseline justify-between gap-2">
+              <span className={balance ? 'opacity-80' : 'text-muted'}>{row.label}</span>
+              <span className="min-w-0 truncate font-semibold">{row.value}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

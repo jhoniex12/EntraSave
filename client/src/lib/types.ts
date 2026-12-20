@@ -52,6 +52,15 @@ export interface AccountDTO {
   updatedAt: string;
 }
 
+/**
+ * Today's balance in each currency held, in that currency (never converted),
+ * across all accounts including archived ones. Base currency first.
+ */
+export interface AccountBalancesDTO {
+  baseCurrency: string;
+  balances: Array<{ currency: string; amount: string }>;
+}
+
 export interface AccountSummaryDTO extends AccountDTO {
   currentBalance: string;
   incomeThisMonth: string;

@@ -89,6 +89,8 @@ decisions to `authService`.
 - Accounts with opening balances, archiving, and deletion.
 - Per-account currencies with estimated conversion to the base currency
   (Frankfurter/ECB rates, cached server-side).
+- Balance held in each currency (unconverted), shown on the dashboard's total
+  balance and the Accounts page when more than one currency is held.
 - Income and expense transactions, and transfers (including cross-currency).
 - Monthly starting-balance overrides.
 - Transaction editing, deletion, category filtering, and monthly navigation.

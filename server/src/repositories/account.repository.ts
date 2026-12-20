@@ -61,4 +61,13 @@ export interface AccountRepository {
   ): Promise<{ accountCount: number; transactionCount: number }>;
   /** Sum of (non-deleted) account opening balances, one total per currency. */
   openingBalancesByCurrency(userId: string): Promise<CurrencyAmount[]>;
+  /**
+   * Balance-moving transaction totals (income, expense and transfer legs) dated
+   * before `before`, one row per (type, currency).
+   */
+  movementsByCurrency(userId: string, before: Date): Promise<AccountMovementTotal[]>;
+}
+
+export interface AccountMovementTotal extends CurrencyAmount {
+  type: 'INCOME' | 'EXPENSE' | 'TRANSFER_IN' | 'TRANSFER_OUT';
 }

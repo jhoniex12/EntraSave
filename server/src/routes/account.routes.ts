@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   listAccounts,
   accountSummary,
+  accountBalances,
   createAccount,
   updateAccount,
   reorderAccounts,
@@ -13,6 +14,7 @@ export const accountRoutes = Router();
 
 accountRoutes.post('/list', listAccounts);
 accountRoutes.post('/summary', accountSummary);
+accountRoutes.post('/balances', accountBalances);
 accountRoutes.post('/create', createAccount);
 accountRoutes.post('/update', updateAccount);
 accountRoutes.post('/reorder', reorderAccounts);

@@ -63,6 +63,9 @@ export const ListAccountsSchema = z.object({
 });
 export type ListAccountsInput = z.infer<typeof ListAccountsSchema>;
 
+export const AccountBalancesSchema = z.object({}).strict();
+export type AccountBalancesInput = z.infer<typeof AccountBalancesSchema>;
+
 export const ReorderAccountsSchema = z.object({
   orderedIds: z.array(z.string().cuid()).min(1).max(200),
 });

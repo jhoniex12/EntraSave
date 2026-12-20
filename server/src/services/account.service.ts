@@ -1,11 +1,12 @@
 import type { AuthContext } from '@/utils/auth-context';
 import { NotFoundError, ValidationError } from '@/utils/app-error';
-import { fromUnits, type CurrencyAmount } from '@/utils/money';
+import { fromUnits, toUnits, type CurrencyAmount } from '@/utils/money';
 import { fxService } from '@/services/fx.service';
 import { accountRepository } from '@/repositories/account.prisma';
 import type { AccountRepository } from '@/repositories/account.repository';
 import {
   toAccountDTO,
+  type AccountBalancesDTO,
   type AccountDTO,
   type AccountSummaryDTO,
 } from '@/dto/account.dto';
@@ -86,6 +87,34 @@ export class AccountService {
         ratesAsOf: estimate ? converter.ratesAsOf : null,
       };
     });
+  }
+
+  /**
+   * Today's balance in each currency the user holds: opening balances plus every
+   * movement through the end of this month (the same window as the account and
+   * dashboard balances), summed exactly per currency with no conversion.
+   */
+  async balancesByCurrency(ctx: AuthContext): Promise<AccountBalancesDTO> {
+    const now = new Date();
+    const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    const [openings, movements] = await Promise.all([
+      this.repo.openingBalancesByCurrency(ctx.userId),
+      this.repo.movementsByCurrency(ctx.userId, monthEnd),
+    ]);
+    const totals = new Map<string, bigint>();
+    const add = (currency: string, units: bigint) => totals.set(currency, (totals.get(currency) ?? 0n) + units);
+    for (const row of openings) add(row.currency, toUnits(row.amount));
+    for (const row of movements) {
+      const units = toUnits(row.amount);
+      add(row.currency, row.type === 'INCOME' || row.type === 'TRANSFER_IN' ? units : -units);
+    }
+    const balances = [...totals]
+      .map(([currency, units]) => ({ currency, amount: fromUnits(units) }))
+      .sort((a, b) =>
+        a.currency === ctx.baseCurrency ? -1
+          : b.currency === ctx.baseCurrency ? 1
+            : a.currency.localeCompare(b.currency));
+    return { baseCurrency: ctx.baseCurrency, balances };
   }
 
   /** Opening balances across the user's accounts, one total per currency. */

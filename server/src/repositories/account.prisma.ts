@@ -3,6 +3,7 @@ import { prisma } from '@/config/prisma';
 import type {
   AccountRepository,
   AccountFinancialSummaryRecord,
+  AccountMovementTotal,
   CreateAccountData,
   UpdateAccountData,
 } from '@/repositories/account.repository';
@@ -145,6 +146,25 @@ class PrismaAccountRepository implements AccountRepository {
     return rows.map((row) => ({
       currency: row.currency,
       amount: row._sum.balance?.toString() ?? '0',
+    }));
+  }
+
+  async movementsByCurrency(userId: string, before: Date): Promise<AccountMovementTotal[]> {
+    const rows = await prisma.transaction.groupBy({
+      by: ['type', 'currency'],
+      _sum: { amount: true },
+      where: {
+        userId,
+        deletedAt: null,
+        type: { in: ['INCOME', 'EXPENSE', 'TRANSFER_IN', 'TRANSFER_OUT'] },
+        occurredAt: { lt: before },
+        account: { userId, deletedAt: null },
+      },
+    });
+    return rows.map((row) => ({
+      type: row.type as AccountMovementTotal['type'],
+      currency: row.currency,
+      amount: row._sum.amount?.toString() ?? '0',
     }));
   }
 

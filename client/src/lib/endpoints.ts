@@ -2,6 +2,7 @@ import { get, post } from '@/lib/api';
 import type {
   AuthProvidersDTO,
   OAuthProvider,
+  AccountBalancesDTO,
   AccountDTO,
   AccountSummaryDTO,
   BudgetDTO,
@@ -43,6 +44,8 @@ export const api = {
       post<AccountDTO[]>('/accounts/list', { includeArchived }),
     summary: (includeArchived = false) =>
       post<AccountSummaryDTO[]>('/accounts/summary', { includeArchived }),
+    /** Today's balance per currency held, unconverted. */
+    balances: () => post<AccountBalancesDTO>('/accounts/balances'),
     create: (input: {
       name: string;
       type: string;
