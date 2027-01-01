@@ -18,8 +18,8 @@ export function SharedAccountPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const now = new Date();
-  const thisYear = now.getUTCFullYear();
-  const thisMonth = now.getUTCMonth();
+  const thisYear = now.getFullYear();
+  const thisMonth = now.getMonth();
   const [year, setYear] = useState(thisYear);
   const [month, setMonth] = useState(thisMonth);
   const [data, setData] = useState<SharedAccountMonthDTO | null>(null);

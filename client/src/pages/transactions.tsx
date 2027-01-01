@@ -1,9 +1,9 @@
 import { PageHeader, primaryAction } from '@/components/ui';
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '@/lib/endpoints';
 import { ApiError } from '@/lib/api';
 import type { AccountDTO, BudgetStatusDTO, CategoryDTO, MonthResponse, TransactionDTO } from '@/lib/types';
-import { formatMoney, formatRateDate, dateTimeLocalToISO } from '@/lib/format';
+import { formatMoney, formatRateDate, dateTimeLocalToISO, localMonthKey } from '@/lib/format';
 import { moneyToScaledInteger, scaledIntegerToMoney } from '@/lib/money';
 import { TransactionForm } from '@/components/transaction-form';
 import { useAuth } from '@/auth/auth-context';
@@ -45,8 +45,12 @@ export function TransactionsPage() {
   const [search, setSearch] = useState('');
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
 
-  const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
-  const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
+  // Deleted categories keep naming their past transactions, but can't be picked.
+  const categoryById = useMemo(() => new Map([
+    ...(data?.deletedCategories ?? []).map((c) => [c.id, { ...c, name: `${c.name} (deleted)` }] as const),
+    ...categories.map((c) => [c.id, c] as const),
+  ]), [categories, data]);
+  const categoryName = useMemo(() => new Map([...categoryById].map(([id, c]) => [id, c.name])), [categoryById]);
   const accountName = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts]);
 
   function openEditor(transaction: TransactionDTO, startDeleting = false) {
@@ -78,31 +82,46 @@ export function TransactionsPage() {
     return counter;
   }, [data, accountName]);
 
+  // A late response for an earlier period or filter never replaces a newer one,
+  // and a failed load never leaves another period's figures under the new labels.
+  const seq = useRef(0);
+  const loadedView = useRef('');
+  const view = [period, year, month, categoryId, accountId].join('|');
   const loadMonth = useCallback(async () => {
+    const n = ++seq.current;
     setError(null);
     try {
       const [monthData, budgetData] = await Promise.all([
         api.transactions.month({ year, month, categoryId: categoryId || undefined, accountId: accountId || undefined, period }),
         api.budgets.status({ year, month }),
       ]);
+      if (n !== seq.current) return;
+      loadedView.current = view;
       setData(monthData);
       setBudgets(budgetData);
     } catch (err) {
+      if (n !== seq.current) return;
+      if (loadedView.current !== view) {
+        setData(null);
+        setBudgets([]);
+      }
       setError(err instanceof ApiError ? err.message : 'Failed to load transactions.');
     } finally {
-      setLoading(false);
+      if (n === seq.current) setLoading(false);
     }
-  }, [year, month, categoryId, accountId, period]);
+  }, [year, month, categoryId, accountId, period, view]);
 
   async function loadMore() {
     if (!data?.nextCursor || loadingMore) return;
+    const n = seq.current;
     setLoadingMore(true);
     setError(null);
     try {
       const next = await api.transactions.month({ year, month, categoryId: categoryId || undefined, accountId: accountId || undefined, period, cursor: data.nextCursor });
+      if (n !== seq.current) return;
       setData((prev) => (prev ? { ...next, items: [...prev.items, ...next.items] } : next));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load more transactions.');
+      if (n === seq.current) setError(err instanceof ApiError ? err.message : 'Failed to load more transactions.');
     } finally {
       setLoadingMore(false);
     }
@@ -151,7 +170,7 @@ export function TransactionsPage() {
   // When filtered to one category, summarise just that category for the month:
   // its total (server already scopes categorySummary to the filter) and, if it's
   // a budgeted expense category, its budget usage.
-  const filteredCategory = categoryId ? categories.find((c) => c.id === categoryId) : null;
+  const filteredCategory = categoryId ? categoryById.get(categoryId) : null;
   const filteredRows = categoryId && data ? data.categorySummary.filter((s) => s.categoryId === categoryId) : [];
   const filteredTotal = filteredRows.length === 1 && filteredRows[0]
     ? filteredRows[0].amount
@@ -199,6 +218,10 @@ export function TransactionsPage() {
     return Array.from(totals, ([currency, amount]) => ({ currency, amount: scaledIntegerToMoney(amount) }));
   }, [visibleItems]);
 
+  // All and the current year list later rows, but their figures stop at this month.
+  const listsUncounted = (period === 'all' || (period === 'year' && year === now.getFullYear()))
+    && visibleItems.some((t) => t.occurredAt.slice(0, 7) > localMonthKey());
+
   return (
     <div className="space-y-8 pb-10">
       <PageHeader
@@ -237,7 +260,7 @@ export function TransactionsPage() {
 
         {/* Summary tiles */}
         {data && (
-          <div className="rounded-3xl border border-neutral-200/80 bg-white p-2 shadow-sm sm:p-3">
+          <div aria-busy={loading} className={`rounded-3xl border border-neutral-200/80 bg-white p-2 shadow-sm transition-opacity sm:p-3 ${loading ? 'pointer-events-none opacity-40' : ''}`}>
             <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5">
               {period !== 'month' || accountId
                 ? <StatTile label={period === 'all' ? 'Opening balance' : 'Starting balance'} value={formatMoney(data.startingBalance, currency)} icon={<WalletIcon />} />
@@ -267,7 +290,7 @@ export function TransactionsPage() {
 
         {/* Filtered-category budget detail */}
         {categoryId && data && (
-          <div className="rounded-3xl border border-neutral-200/80 bg-white p-4 shadow-sm">
+          <div aria-busy={loading} className={`rounded-3xl border border-neutral-200/80 bg-white p-4 shadow-sm transition-opacity ${loading ? 'opacity-40' : ''}`}>
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-sm font-medium text-neutral-700">{filteredCategory?.name ?? 'Category'} {PERIOD_TEXT[period]}</span>
               <span className={`text-base font-semibold tabular-nums ${filteredKind === 'INCOME' ? 'text-emerald-600' : 'text-rose-500'}`}>{filteredKind === 'INCOME' ? '+' : '-'}{formatMoney(filteredTotal, currency)}</span>
@@ -304,7 +327,7 @@ export function TransactionsPage() {
               )}
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)} aria-label="Filter by category" className="min-h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 sm:w-44"><option value="">All categories</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select>
+              <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)} aria-label="Filter by category" className="min-h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 sm:w-44"><option value="">All categories</option>{filteredCategory && !categories.some((c) => c.id === categoryId) && <option value={categoryId}>{filteredCategory.name}</option>}{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select>
               <div className="flex items-center gap-2">
               <div className="relative flex-1 sm:flex-none">
                 <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
@@ -318,10 +341,12 @@ export function TransactionsPage() {
             </div>
           </div>
 
+          {listsUncounted && !loading && <p className="border-b border-neutral-100 px-4 py-2.5 text-xs text-neutral-500">Transactions dated after this month are listed here but not counted in the figures above.</p>}
+
           {loading ? (
             <p className="p-8 text-center text-sm text-neutral-500">Loading…</p>
           ) : !data || data.items.length === 0 ? (
-            <p className="p-12 text-center text-sm text-neutral-500">{period === 'all' ? 'No transactions yet.' : `No transactions ${PERIOD_TEXT[period]}.`}</p>
+            <p className="p-12 text-center text-sm text-neutral-500">{!data ? 'Couldn’t load these transactions.' : period === 'all' ? 'No transactions yet.' : `No transactions ${PERIOD_TEXT[period]}.`}</p>
           ) : visibleItems.length === 0 ? (
             <p className="p-12 text-center text-sm text-neutral-500">No transactions match “{search.trim()}”.</p>
           ) : (
@@ -364,7 +389,7 @@ export function TransactionsPage() {
           onSaved={() => { closeAdd(); void loadMonth(); }}
         />
       )}
-      {editing && <TransactionEditor transaction={editing} accountName={accountName.get(editing.accountId) ?? 'Account'} categories={categories} initialConfirmDelete={editingDelete} onClose={closeEditor} onSaved={() => { closeEditor(); void loadMonth(); }} />}
+      {editing && <TransactionEditor transaction={editing} accountName={accountName.get(editing.accountId) ?? 'Account'} categories={categories} currentCategory={editing.categoryId ? categoryById.get(editing.categoryId)?.name ?? 'Current category' : 'No category'} initialConfirmDelete={editingDelete} onClose={closeEditor} onSaved={() => { closeEditor(); void loadMonth(); }} />}
     </div>
   );
 }
@@ -425,12 +450,15 @@ function InlineStartingBalance({ year, month, data, currency, onSaved }: { year:
   );
 }
 
-function TransactionEditor({ transaction, accountName, categories, onClose, onSaved, initialConfirmDelete = false }: { transaction: TransactionDTO; accountName: string; categories: CategoryDTO[]; onClose: () => void; onSaved: () => void; initialConfirmDelete?: boolean }) {
+function TransactionEditor({ transaction, accountName, categories, currentCategory, onClose, onSaved, initialConfirmDelete = false }: { transaction: TransactionDTO; accountName: string; categories: CategoryDTO[]; /** Names the transaction's own category, which may be deleted or missing. */ currentCategory: string; onClose: () => void; onSaved: () => void; initialConfirmDelete?: boolean }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(initialConfirmDelete);
   const isTransfer = transaction.type === 'TRANSFER_OUT' || transaction.type === 'TRANSFER_IN';
   const visibleCategories = categories.filter((category) => category.kind === transaction.type);
+  // A deleted (or no) category stays selected until the user picks another one.
+  const ownCategory = transaction.categoryId ?? '';
+  const ownIsListed = visibleCategories.some((category) => category.id === ownCategory);
 
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -440,7 +468,8 @@ function TransactionEditor({ transaction, accountName, categories, onClose, onSa
     try {
       await api.transactions.update({
         id: transaction.id,
-        categoryId: selectedCategory || null,
+        // Left out when unchanged: the server refuses to assign a deleted category.
+        ...(selectedCategory !== ownCategory ? { categoryId: selectedCategory || null } : {}),
         amount: String(data.get('amount')),
         description: String(data.get('description') || '') || null,
         occurredAt: dateTimeLocalToISO(String(data.get('occurredAt'))),
@@ -470,7 +499,7 @@ function TransactionEditor({ transaction, accountName, categories, onClose, onSa
     </div> :
     <form onSubmit={save} className="space-y-4">
       <label className="block text-sm font-medium text-neutral-700">Amount<span className="mt-1.5 flex min-h-12 items-center rounded-xl border border-neutral-300 px-3 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-100"><span className="pr-2 text-sm font-semibold text-neutral-400">{transaction.currency}</span><input name="amount" inputMode="decimal" required autoFocus defaultValue={transaction.amount} className="min-w-0 flex-1 bg-transparent py-2.5 outline-none" /></span></label>
-      <label className="block text-sm font-medium text-neutral-700"><span className="mb-1.5 flex items-center justify-between gap-3"><span>Category</span><Link to="/settings/categories" className="text-xs font-semibold text-emerald-600 hover:underline">Add or edit categories in Settings →</Link></span><select name="categoryId" required defaultValue={transaction.categoryId ?? visibleCategories[0]?.id ?? ''} className="min-h-12 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2.5 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">{visibleCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+      <label className="block text-sm font-medium text-neutral-700"><span className="mb-1.5 flex items-center justify-between gap-3"><span>Category</span><Link to="/settings/categories" className="text-xs font-semibold text-emerald-600 hover:underline">Add or edit categories in Settings →</Link></span><select name="categoryId" defaultValue={ownCategory} className="min-h-12 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2.5 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">{!ownIsListed && <option value={ownCategory}>{currentCategory}</option>}{visibleCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
       <label className="block text-sm font-medium text-neutral-700">Description<input name="description" maxLength={200} placeholder="What was this for?" defaultValue={transaction.description ?? ''} className="mt-1.5 min-h-12 w-full rounded-xl border border-neutral-300 px-3 py-2.5 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></label>
       <label className="block text-sm font-medium text-neutral-700">Date and time<input name="occurredAt" type="datetime-local" required defaultValue={transaction.occurredAt.slice(0, 16)} className="mt-1.5 min-h-12 w-full rounded-xl border border-neutral-300 px-3 py-2.5 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></label>
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}

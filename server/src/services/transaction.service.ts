@@ -1,4 +1,6 @@
 import type { AuthContext } from '@/utils/auth-context';
+import { currentMonth } from '@/utils/current-month';
+import type { CategoryDTO } from '@/dto/category.dto';
 import { NotFoundError, ValidationError } from '@/utils/app-error';
 import type { Page } from '@/utils/pagination';
 import { clampPageSize } from '@/utils/pagination';
@@ -179,13 +181,16 @@ export class TransactionService {
     accountId?: string,
     period: 'month' | 'year' | 'all' = 'month',
     cursor?: string,
+    localMonth?: string,
   ): Promise<MonthSummary & {
     items: TransactionDTO[];
     nextCursor: string | null;
     categorySummary: CategorySummaryRow[];
+    /** Names for deleted categories that past transactions still use. */
+    deletedCategories: CategoryDTO[];
   }> {
     if (categoryId) {
-      await categoryService.assertOwned(ctx, categoryId);
+      await categoryService.assertReadable(ctx, categoryId);
     }
     // The account filter narrows the transaction list, per-category totals AND the
     // summary to one account. Fetching it both proves ownership (blocking scoping
@@ -194,21 +199,27 @@ export class TransactionService {
     const account = accountId ? await accountService.getOwned(ctx, accountId) : null;
     const isYear = period === 'year';
     const isAll = period === 'all';
-    const now = new Date();
+    const today = currentMonth(localMonth);
     const from = isAll ? undefined : new Date(Date.UTC(year, isYear ? 0 : month, 1));
-    const to = isAll
-      ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
-      : new Date(Date.UTC(isYear ? year + 1 : year, isYear ? 0 : month + 1, 1));
+    const periodEnd = isAll ? undefined : new Date(Date.UTC(isYear ? year + 1 : year, isYear ? 0 : month + 1, 1));
+    // For all time and the current year the figures stop at the end of this month,
+    // like the dashboard's. The list keeps later rows, so they can be found and edited.
+    const toDate = isAll || (isYear && year === today.year);
+    const to = toDate || !periodEnd ? today.end : periodEnd;
     // Per-account summaries use the account's own opening balance and ignore the
     // user-set starting-balance override (an all-accounts, per-month concept).
     // Year and all-time views always use the computed running balance.
     const override = period !== 'month' || account ? null : await balanceService.getStartingBalance(ctx, year, month);
     // Keyset pagination: fetch one extra row to know whether another page exists.
     const seek = decodeCursor(cursor);
-    const [rows, totals, categoryRows] = await Promise.all([
-      this.repo.list({ userId: ctx.userId, from, to, categoryId, accountId, cursor: seek, pageSize: MONTH_PAGE_SIZE + 1 }),
+    const [rows, totals, categoryRows, deletedCategories, todaySummary] = await Promise.all([
+      this.repo.list({ userId: ctx.userId, from, to: periodEnd, categoryId, accountId, cursor: seek, pageSize: MONTH_PAGE_SIZE + 1 }),
       this.loadPeriodTotals(ctx, from, to, account, override),
       this.repo.categoryTotals(ctx.userId, from, to, categoryId, accountId),
+      categoryService.listDeleted(ctx),
+      // These end today, so their balance is today's: the same figure as the
+      // dashboard and month view, including this month's manual starting balance.
+      toDate && !account ? this.getMonthSummary(ctx, today.year, today.month) : Promise.resolve(null),
     ]);
     const converter = await fxService.converter(account?.currency ?? ctx.baseCurrency, [
       ...periodCurrencies(totals),
@@ -225,7 +236,9 @@ export class TransactionService {
       items: items.map(toTransactionDTO),
       nextCursor,
       ...summary,
+      ...(todaySummary ? { currentBalance: todaySummary.currentBalance } : {}),
       categorySummary,
+      deletedCategories,
       ratesAsOf: converter.ratesAsOf,
     };
   }

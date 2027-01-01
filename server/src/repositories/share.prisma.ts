@@ -170,11 +170,14 @@ class PrismaShareRepository implements ShareRepository {
     return this.summaries(viewerId, monthStart, monthEnd);
   }
 
-  async sharedMonth(viewerId: string, shareId: string, from: Date, to: Date, limit: number): Promise<SharedMonthRecord | null> {
-    const now = new Date();
-    const thisMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const thisMonthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-    const [account] = await this.summaries(viewerId, thisMonthStart, thisMonthEnd, shareId);
+  async sharedMonth(
+    viewerId: string,
+    shareId: string,
+    { start: from, end: to }: { start: Date; end: Date },
+    today: { start: Date; end: Date },
+    limit: number,
+  ): Promise<SharedMonthRecord | null> {
+    const [account] = await this.summaries(viewerId, today.start, today.end, shareId);
     if (!account) return null;
     const scope = { deletedAt: null, accountId: account.accountId, account: sharedWith(viewerId, shareId) };
     const typeTotals = (occurredAt: Prisma.DateTimeFilter) =>

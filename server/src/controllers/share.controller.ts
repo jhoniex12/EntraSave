@@ -6,6 +6,7 @@ import {
   ShareAccountSchema,
   ShareIdSchema,
   ShareInviteIdSchema,
+  SharedAccountsSchema,
   SharedMonthSchema,
 } from '@/schemas/share.schema';
 
@@ -102,8 +103,8 @@ export const sharedAccounts = defineRoute({
   name: 'share.accounts',
   permission: 'accounts.read',
   rateLimit: 'share.read',
-  schema: EmptyShareSchema,
-  handler: ({ ctx }) => shareService.sharedAccounts(ctx),
+  schema: SharedAccountsSchema,
+  handler: ({ ctx, input }) => shareService.sharedAccounts(ctx, input.localMonth),
   audit: false,
 });
 

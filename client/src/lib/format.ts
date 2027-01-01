@@ -101,6 +101,11 @@ export function formatDate(iso: string): string {
  * timezone offset here — the typed wall clock is stored as-is.
  */
 
+/** The viewer's current calendar month, "YYYY-MM" (transaction dates are local wall-clock values). */
+export function localMonthKey(date: Date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
 /** Current local wall clock as a `datetime-local` value ("YYYY-MM-DDTHH:mm"). */
 export function toDateTimeLocalValue(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');

@@ -1,4 +1,5 @@
 import { get, post } from '@/lib/api';
+import { localMonthKey } from '@/lib/format';
 import type {
   AuthProvidersDTO,
   OAuthProvider,
@@ -33,6 +34,12 @@ import type {
  * server routers in server/src/modules/.../*.routes.ts. Names match the action
  * names so the mapping is obvious in review.
  */
+/**
+ * Sent wherever the server works out "today": dates are the viewer's local wall
+ * clock, so near a month's end their month can differ from the server's (UTC).
+ */
+const localMonth = () => ({ localMonth: localMonthKey() });
+
 export const api = {
   auth: {
     providers: () => get<AuthProvidersDTO>('/auth/providers'),
@@ -48,9 +55,9 @@ export const api = {
     list: (includeArchived = false) =>
       post<AccountDTO[]>('/accounts/list', { includeArchived }),
     summary: (includeArchived = false) =>
-      post<AccountSummaryDTO[]>('/accounts/summary', { includeArchived }),
+      post<AccountSummaryDTO[]>('/accounts/summary', { includeArchived, ...localMonth() }),
     /** Today's balance per currency held, unconverted. */
-    balances: () => post<AccountBalancesDTO>('/accounts/balances'),
+    balances: () => post<AccountBalancesDTO>('/accounts/balances', localMonth()),
     create: (input: {
       name: string;
       type: string;
@@ -83,15 +90,15 @@ export const api = {
     preview: (token: string) => post<InvitePreviewDTO>('/shares/preview', { token }),
     accept: (token: string) => post<{ shareId: string }>('/shares/accept', { token }),
     leave: (shareId: string) => post<{ shareId: string }>('/shares/leave', { shareId }),
-    accounts: () => post<SharedAccountDTO[]>('/shares/accounts'),
-    month: (input: { shareId: string; year: number; month: number }) => post<SharedAccountMonthDTO>('/shares/month', input),
+    accounts: () => post<SharedAccountDTO[]>('/shares/accounts', localMonth()),
+    month: (input: { shareId: string; year: number; month: number }) => post<SharedAccountMonthDTO>('/shares/month', { ...input, ...localMonth() }),
   },
 
   transactions: {
     list: (input: { accountId?: string; categoryId?: string; pageSize?: number; cursor?: string } = {}) =>
       post<Page<TransactionDTO>>('/transactions/list', input),
     month: (input: { year: number; month: number; categoryId?: string; accountId?: string; period?: 'month' | 'year' | 'all'; cursor?: string }) =>
-      post<MonthResponse>('/transactions/month', input),
+      post<MonthResponse>('/transactions/month', { ...input, ...localMonth() }),
     create: (input: {
       accountId: string;
       categoryId?: string;
@@ -169,7 +176,7 @@ export const api = {
   dashboard: {
     /** `year` defaults to the current one; `month` (0-based) to the latest month shown; `allTime` adds the all-time figures. */
     summary: (input: { accountId?: string; year?: number; month?: number; allTime?: boolean } = {}) =>
-      post<DashboardSummaryDTO>('/dashboard/summary', input),
+      post<DashboardSummaryDTO>('/dashboard/summary', { ...input, ...localMonth() }),
   },
 
   fx: {

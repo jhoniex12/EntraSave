@@ -1,3 +1,5 @@
+import type { CategoryDTO } from '@/dto/category.dto';
+
 /**
  * Dashboard — DTO layer (ARCHITECTURE.md §8). All money is serialized as a
  * string (Decimal precision preserved). No internal fields cross this boundary.
@@ -70,6 +72,8 @@ export interface DashboardSummaryDTO {
   monthly: DashboardMonthDTO[];
   /** All-time figures; null unless requested with `allTime`. */
   allTime: DashboardAllTimeDTO | null;
+  /** Names for deleted categories that the breakdowns can still contain. */
+  deletedCategories: CategoryDTO[];
   /**
    * The same headline figures including every account shared with the caller
    * (view only), converted into `currency`. Shared transfers move the balance

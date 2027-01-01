@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LocalMonthSchema } from '@/utils/current-month';
 import { isSupportedCurrency } from '@/utils/currencies';
 
 /**
@@ -63,7 +64,11 @@ export const ListAccountsSchema = z.object({
 });
 export type ListAccountsInput = z.infer<typeof ListAccountsSchema>;
 
-export const AccountBalancesSchema = z.object({}).strict();
+/** `localMonth`: the caller's own current month, which today's balances run through. */
+export const AccountSummarySchema = ListAccountsSchema.extend({ localMonth: LocalMonthSchema.optional() });
+export type AccountSummaryInput = z.infer<typeof AccountSummarySchema>;
+
+export const AccountBalancesSchema = z.object({ localMonth: LocalMonthSchema.optional() }).strict();
 export type AccountBalancesInput = z.infer<typeof AccountBalancesSchema>;
 
 export const ReorderAccountsSchema = z.object({

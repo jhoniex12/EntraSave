@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '@/lib/endpoints';
 import { ApiError } from '@/lib/api';
 import type { AccountBalancesDTO, AccountSummaryDTO, BudgetStatusDTO, CategoryDTO, DashboardSummaryDTO, TransactionDTO } from '@/lib/types';
-import { formatMoney, formatMoneyShort, formatRateDate, formatSignedMoney } from '@/lib/format';
+import { formatMoney, formatMoneyShort, formatRateDate, formatSignedMoney, localMonthKey } from '@/lib/format';
 import { useAuth } from '@/auth/auth-context';
 import { Segmented, Skeleton } from '@/components/ui';
 import { KpiIcons, KpiTile } from '@/components/dashboard/kpi-tile';
@@ -32,9 +32,10 @@ export function DashboardPage() {
   // The shown period: all time by default. Year and month views step through
   // years and months (across years); both start at today and never go past it.
   // All time keeps year/month on today, which is what the budgets panel shows.
+  // "Today" is the viewer's local month, like the dates they type.
   const now = new Date();
-  const thisYear = now.getUTCFullYear();
-  const thisMonth = now.getUTCMonth();
+  const thisYear = now.getFullYear();
+  const thisMonth = now.getMonth();
   const [year, setYear] = useState(thisYear);
   const [month, setMonth] = useState(thisMonth);
   const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
@@ -45,7 +46,7 @@ export function DashboardPage() {
   const periodLabel = period === 'month'
     ? new Date(Date.UTC(year, month, 1)).toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' })
     : year === thisYear
-      ? `Jan – ${now.toLocaleDateString('en-AU', { month: 'short', timeZone: 'UTC' })} ${year}`
+      ? `Jan – ${now.toLocaleDateString('en-AU', { month: 'short' })} ${year}`
       : String(year);
 
   function changePeriod(next: Period) {
@@ -116,7 +117,10 @@ export function DashboardPage() {
   }, [accountId, year, month, wantsAllTime]);
 
   const accountName = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts]);
-  const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
+  const categoryName = useMemo(() => new Map([
+    ...(summary?.deletedCategories ?? []).map((c) => [c.id, `${c.name} (deleted)`] as const),
+    ...categories.map((c) => [c.id, c.name] as const),
+  ]), [categories, summary]);
   const firstName = user?.displayName?.trim().split(/\s+/)[0] || user?.email?.split('@')[0] || 'there';
   const baseCurrency = user?.baseCurrency ?? summary?.currency ?? 'AUD';
 
@@ -175,7 +179,8 @@ export function DashboardPage() {
     </div>
   );
 
-  if (!summary) {
+  // Never show a month's figures under the "All time" heading, even if loading fails.
+  if (!summary || (period === 'all' && !summary.allTime)) {
     return (
       <div className="min-w-0 space-y-5 pb-10">
         {header}
@@ -195,17 +200,15 @@ export function DashboardPage() {
   const yearWhen = summary.year === thisYear ? `${summary.year} to date` : `in ${summary.year}`;
   // A month with no activity is not a baseline: compare with nothing rather than "₱0 in Oct".
   const previous = prior && (Number(prior.income) !== 0 || Number(prior.expense) !== 0) ? prior : undefined;
-  // All-time figures arrive with the summary that asked for them; until then the
-  // (dimmed) month figures already loaded stay up.
   const allTime = period === 'all' ? summary.allTime : null;
-  const isMonth = period === 'month' || (period === 'all' && !allTime);
+  const isMonth = period === 'month';
   const { income, expense, net } = allTime ?? (isMonth
     ? { income: summary.incomeThisMonth, expense: summary.expenseThisMonth, net: summary.netThisMonth }
     : summary.yearToDate);
   const rate = savingsRate(income, net);
   const monthsSoFar = Math.max(1, allTime ? allTime.months : months.length);
   const when = allTime ? `all time, since ${monthYear(allTime.firstMonth)}` : isMonth ? monthWhen : yearWhen;
-  const currentKey = `${thisYear}-${String(thisMonth + 1).padStart(2, '0')}`;
+  const currentKey = localMonthKey();
   const span = !allTime
     ? `${months[0]?.label ?? 'Jan'} – ${months.at(-1)?.label ?? ''}`
     : allTime.months === 1 ? monthYear(currentKey) : `${monthYear(allTime.firstMonth)} – ${monthYear(currentKey)}`;

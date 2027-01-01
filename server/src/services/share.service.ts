@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { AuthContext } from '@/utils/auth-context';
+import { currentMonth } from '@/utils/current-month';
 import { env } from '@/config/env';
 import { ConflictError, NotFoundError, ValidationError } from '@/utils/app-error';
 import { fromUnits, toUnits } from '@/utils/money';
@@ -122,17 +123,21 @@ export class ShareService {
     return { shareId };
   }
 
-  async sharedAccounts(ctx: AuthContext): Promise<SharedAccountDTO[]> {
-    const now = new Date();
-    const records = await this.repo.listSharedAccounts(ctx.userId, monthStart(now), monthEnd(now));
+  async sharedAccounts(ctx: AuthContext, localMonth?: string): Promise<SharedAccountDTO[]> {
+    const today = currentMonth(localMonth);
+    const records = await this.repo.listSharedAccounts(ctx.userId, today.start, today.end);
     const converter = await fxService.tryConverter(ctx.baseCurrency, records.map((r) => r.currency));
     return records.map((record) => toSharedAccountDTO(record, ctx.baseCurrency, converter));
   }
 
   async sharedMonth(ctx: AuthContext, input: SharedMonthInput): Promise<SharedAccountMonthDTO> {
-    const from = new Date(Date.UTC(input.year, input.month, 1));
-    const to = new Date(Date.UTC(input.year, input.month + 1, 1));
-    const record = await this.repo.sharedMonth(ctx.userId, input.shareId, from, to, MONTH_TRANSACTION_LIMIT);
+    const period = {
+      start: new Date(Date.UTC(input.year, input.month, 1)),
+      end: new Date(Date.UTC(input.year, input.month + 1, 1)),
+    };
+    const record = await this.repo.sharedMonth(
+      ctx.userId, input.shareId, period, currentMonth(input.localMonth), MONTH_TRANSACTION_LIMIT,
+    );
     if (!record) throw new NotFoundError('Shared account not found');
     const converter = await fxService.tryConverter(ctx.baseCurrency, [record.account.currency]);
     // One account, one currency: plain per-type sums, transfers included.
@@ -168,16 +173,17 @@ export class ShareService {
   /**
    * Shared-account figures for the dashboard, converted into `target`: income
    * and expense per month (transfers excluded, as across all accounts) and
-   * today's balance. Null when nothing is shared with the caller, or when the
-   * rates needed to convert are unavailable (the dashboard then shows only the
-   * caller's own figures).
+   * the balance from everything before `balanceBefore`. Null when nothing is
+   * shared with the caller, or when the rates needed to convert are unavailable
+   * (the dashboard then shows only the caller's own figures).
    */
   async dashboardTotals(
     ctx: AuthContext,
     target: string,
     ranges: Array<{ start?: Date; end: Date }>,
+    balanceBefore: Date,
   ): Promise<SharedDashboardTotals | null> {
-    const totals = await this.repo.dashboardTotals(ctx.userId, ranges, monthEnd(new Date()));
+    const totals = await this.repo.dashboardTotals(ctx.userId, ranges, balanceBefore);
     if (totals.accountCount === 0) return null;
     const converter = await fxService.tryConverter(target, [
       ...totals.openings.map((r) => r.currency),
@@ -261,14 +267,6 @@ function inviteProblem(status: InvitePreviewDTO['status']): string {
     case 'full': return 'This account is already shared with the maximum number of people.';
     default: return 'This invite link isn’t valid any more.';
   }
-}
-
-function monthStart(now: Date): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-}
-
-function monthEnd(now: Date): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
 }
 
 export const shareService = new ShareService(shareRepository);

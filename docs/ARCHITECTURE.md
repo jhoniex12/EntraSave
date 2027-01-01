@@ -455,7 +455,7 @@ transactions, budget status, and an aggregate dashboard response.
 
 `POST /dashboard/summary` takes optional `year` and `month` (0-based). The
 server builds the trend from January through December of a past year, or through
-the current UTC month for this year, and refuses future years. `month` (default:
+the current month for this year, and refuses future years. `month` (default:
 the latest month shown) drives the *ThisMonth fields and the monthly category
 breakdown. `totalBalance` is always today's. The response echoes `year`/`month`
 and gives `firstYear` (earliest activity) so clients can bound navigation. The
@@ -467,7 +467,23 @@ everything up to the end of the current month, the same cut-off as the balance.
 It is opt-in because it costs extra queries, whose number is bounded: at most 18
 monthly or 12 yearly entries, with the oldest year open-ended ("To 2015").
 `POST /transactions/month` takes `period: 'all'` with the same window, so an
-all-time category on the dashboard opens a list with the same total.
+all-time category on the dashboard opens a page with the same total;
+`period: 'year'` for the current year also stops at the end of this month. Both
+still list later transactions, and the page notes that they aren't counted. Dates
+before 2000 (almost certainly mistyped) count in the totals but don't set where
+the history starts.
+
+Transaction dates are the user's local wall clock, so "the current month" is
+theirs too. Endpoints that report today's figures (`/dashboard/summary`,
+`/transactions/month`, `/accounts/summary`, `/accounts/balances`,
+`/shares/accounts`, `/shares/month`) take an optional `localMonth` (`YYYY-MM`),
+which `client/src/lib/endpoints.ts` always sends. The server uses it only if that
+month is current somewhere on Earth, otherwise the UTC month
+(`utils/current-month.ts`).
+
+`/dashboard/summary` and `/transactions/month` also return `deletedCategories`,
+so past transactions keep their category's name. A deleted category can still
+filter the list, but can't be assigned to anything.
 
 With nothing filtered, `POST /dashboard/summary` also returns `withShared`
 when accounts are shared with the caller: the same headline figures (balance,

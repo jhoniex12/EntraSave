@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LocalMonthSchema } from '@/utils/current-month';
 
 /**
  * Transactions — Zod validation layer (ARCHITECTURE.md §8). Money is accepted as
@@ -91,9 +92,12 @@ export const GetMonthSchema = z.object({
   categoryId: z.string().cuid().optional(),
   accountId: z.string().cuid().optional(),
   // 'month' reads a single calendar month; 'year' aggregates the whole year;
-  // 'all' covers everything up to the end of the current month (year and month
-  // are then ignored), like the dashboard's all-time figures.
+  // 'all' covers everything (year and month are then ignored). Its figures, and
+  // those of the current year, stop at the end of the current month like the
+  // dashboard's; the list still includes later rows.
   period: z.enum(['month', 'year', 'all']).default('month'),
+  /** The caller's own current month, where those figures stop (UTC's month if omitted). */
+  localMonth: LocalMonthSchema.optional(),
   /** Opaque keyset cursor from the previous page (for the transaction list). */
   cursor: z.string().optional(),
 });

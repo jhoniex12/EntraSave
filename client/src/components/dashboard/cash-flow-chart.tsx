@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { DashboardMonthDTO } from '@/lib/types';
-import { formatMoney, formatMoneyCompact, formatSignedMoney } from '@/lib/format';
+import { formatMoney, formatMoneyCompact, formatSignedMoney, localMonthKey } from '@/lib/format';
 import { EmptyHint, Panel } from '@/components/ui';
 
 /** 0 and evenly spaced round ticks covering max (steps of 1, 2, 2.5 or 5 × 10ⁿ). */
@@ -28,20 +28,20 @@ export function CashFlowChart({ bars, unit, meta, currency, accountId = '' }: {
   currency: string;
   accountId?: string;
 }) {
-  const today = new Date();
-  const currentKey = unit === 'year'
-    ? String(today.getUTCFullYear())
-    : `${today.getUTCFullYear()}-${String(today.getUTCMonth() + 1).padStart(2, '0')}`;
-  // Months of more than one year: January carries the year on the axis, and a
-  // crowded axis labels every second month.
+  const currentKey = unit === 'year' ? localMonthKey().slice(0, 4) : localMonthKey();
+  // Months of more than one year: January carries the year on the axis.
   const spansYears = unit === 'month' && new Set(bars.map((m) => m.key.slice(0, 4))).size > 1;
-  const crowded = bars.length > 12;
   const fullLabel = (m: DashboardMonthDTO) => (unit === 'month' ? `${m.label} ${m.key.slice(0, 4)}` : m.label);
   const axisLabel = (m: DashboardMonthDTO) => {
     if (unit === 'year') return m.label;
-    const month = Number(m.key.slice(5)) - 1;
-    if (crowded && month % 2 === 1) return '';
-    return spansYears && month === 0 ? m.key.slice(0, 4) : m.label;
+    return spansYears && m.key.endsWith('-01') ? m.key.slice(0, 4) : m.label;
+  };
+  // A crowded axis labels every second bar: on phones from 8 bars, elsewhere from
+  // 13 months. Counted so that January, or the latest year, keeps its label.
+  const labelVisibility = (m: DashboardMonthDTO, index: number) => {
+    const skipped = unit === 'month' ? Number(m.key.slice(5)) % 2 === 0 : (bars.length - 1 - index) % 2 === 1;
+    if (!skipped || bars.length < 8) return '';
+    return bars.length > 12 ? 'invisible' : 'invisible sm:visible';
   };
   const periodQuery = (m: DashboardMonthDTO) => {
     if (unit === 'month') return `month=${m.key}`;
@@ -109,7 +109,7 @@ export function CashFlowChart({ bars, unit, meta, currency, accountId = '' }: {
           </div>
           <div className="mt-2 flex gap-0.5 sm:gap-1.5" aria-hidden>
             {bars.map((m, index) => (
-              <span key={m.key} className={`flex min-w-0 flex-1 justify-center whitespace-nowrap text-[11px] ${index === bars.length - 1 ? 'font-medium text-money' : 'text-muted'}`}>{axisLabel(m)}</span>
+              <span key={m.key} className={`flex min-w-0 flex-1 justify-center whitespace-nowrap text-[11px] ${index === bars.length - 1 ? 'font-medium text-money' : 'text-muted'} ${labelVisibility(m, index)}`}>{axisLabel(m)}</span>
             ))}
           </div>
         </div>

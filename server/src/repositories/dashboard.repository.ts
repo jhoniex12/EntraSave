@@ -45,7 +45,7 @@ export interface DashboardOverview {
   /** Category totals for `focusMonth`. */
   categoryBreakdown: DashboardCategoryTotal[];
   yearToDateCategoryBreakdown: DashboardCategoryTotal[];
-  /** Date of the earliest (non-deleted) transaction in scope, or null if none. */
+  /** As `DashboardRepository.firstActivity`. */
   firstActivity: Date | null;
 }
 
@@ -57,7 +57,11 @@ export interface DashboardAllTime {
 }
 
 export interface DashboardRepository {
-  /** Date of the earliest (non-deleted) transaction, optionally in one account. */
+  /**
+   * Date of the earliest (non-deleted) transaction from 2000 on, optionally in
+   * one account; null if none. 2000 is the first year the API can show: an older
+   * date is almost certainly mistyped and must not stretch the history.
+   */
   firstActivity(userId: string, accountId?: string): Promise<Date | null>;
   /** Totals per range, plus category totals for everything before `end`. */
   allTime(userId: string, ranges: TrendRange[], end: Date, accountId?: string): Promise<DashboardAllTime>;

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { defineRoute } from '@/utils/define-route';
 import { dashboardService } from '@/services/dashboard.service';
+import { LocalMonthSchema } from '@/utils/current-month';
 
 /**
  * Dashboard — controller (docs/ARCHITECTURE.md §8, §10). Read-only summary,
@@ -17,6 +18,8 @@ export const dashboardSummary = defineRoute({
     month: z.number().int().min(0).max(11).optional(),
     // Also return the all-time figures (they cost extra queries, so opt in).
     allTime: z.boolean().optional(),
+    // The caller's own current month: decides what "today" and "this month" mean.
+    localMonth: LocalMonthSchema.optional(),
   }).strict(),
   handler: ({ ctx, input }) => dashboardService.getSummary(ctx, input),
   audit: false,

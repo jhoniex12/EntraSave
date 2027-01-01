@@ -9,6 +9,9 @@ import type {
   TrendRange,
 } from '@/repositories/dashboard.repository';
 
+/** Start of the first year the API can show (the `year` minimum in its schemas). */
+const EARLIEST_SHOWN = new Date(Date.UTC(2000, 0, 1));
+
 /**
  * Dashboard — Prisma adapter (ARCHITECTURE.md §1, §10, §11). The ONLY place
  * Prisma is touched for dashboard reads. Uses SQL aggregates (`groupBy`,
@@ -49,7 +52,7 @@ class PrismaDashboardRepository implements DashboardRepository {
   async firstActivity(userId: string, accountId?: string): Promise<Date | null> {
     const first = await prisma.transaction.aggregate({
       _min: { occurredAt: true },
-      where: { userId, deletedAt: null, ...(accountId ? { accountId } : {}) },
+      where: { userId, deletedAt: null, occurredAt: { gte: EARLIEST_SHOWN }, ...(accountId ? { accountId } : {}) },
     });
     return first._min.occurredAt ?? null;
   }

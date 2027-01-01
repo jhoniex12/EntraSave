@@ -1,4 +1,5 @@
 import type { AuthContext } from '@/utils/auth-context';
+import { currentMonth } from '@/utils/current-month';
 import { fromUnits, toUnits } from '@/utils/money';
 import { dashboardRepository } from '@/repositories/dashboard.prisma';
 import type {
@@ -8,6 +9,7 @@ import type {
   TrendRange,
 } from '@/repositories/dashboard.repository';
 import type { DashboardAllTimeDTO, DashboardMonthDTO, DashboardSummaryDTO, DashboardWithSharedDTO } from '@/dto/dashboard.dto';
+import { categoryService } from '@/services/category.service';
 import { shareService, type SharedDashboardTotals } from '@/services/share.service';
 import { fxService } from '@/services/fx.service';
 import { mergeCategoryTotals, transactionService } from '@/services/transaction.service';
@@ -33,16 +35,16 @@ export class DashboardService {
    * the current year. `month` picks the month the *ThisMonth figures and the
    * monthly category breakdown describe: by default the latest month shown.
    * The total balance is always today's. `allTime` adds the figures for
-   * everything recorded up to the end of the current month.
+   * everything recorded up to the end of the current month. `localMonth` is the
+   * caller's own current month; without it, UTC's is used.
    */
   async getSummary(
     ctx: AuthContext,
-    input: { accountId?: string; year?: number; month?: number; allTime?: boolean } = {},
+    input: { accountId?: string; year?: number; month?: number; allTime?: boolean; localMonth?: string } = {},
   ): Promise<DashboardSummaryDTO> {
     const { accountId } = input;
-    const now = new Date();
-    const thisYear = now.getUTCFullYear();
-    const thisMonth = now.getUTCMonth();
+    const today = currentMonth(input.localMonth);
+    const { year: thisYear, month: thisMonth } = today;
     const year = input.year ?? thisYear;
     if (year > thisYear) throw new ValidationError({ year: ['That year has not started yet.'] });
     const lastMonth = year === thisYear ? thisMonth : 11;
@@ -63,7 +65,7 @@ export class DashboardService {
     // also proves the caller owns that account and picks the display currency.
     // The shown month uses the same month summary as the Transactions page, so
     // both agree; today's summary also supplies the current balance.
-    const [overview, todaySummary, focusSummary, shared, allTimeTotals] = await Promise.all([
+    const [overview, todaySummary, focusSummary, shared, allTimeTotals, deletedCategories] = await Promise.all([
       this.repo.overview(ctx.userId, ranges, yearToDate, focus, accountId),
       transactionService.getMonthSummary(ctx, thisYear, thisMonth, accountId),
       showsToday ? Promise.resolve(null) : transactionService.getMonthSummary(ctx, year, month, accountId),
@@ -73,8 +75,9 @@ export class DashboardService {
       // shared account's history can start before the caller's own.
       accountId
         ? Promise.resolve(null)
-        : shareService.dashboardTotals(ctx, ctx.baseCurrency, history ? [...ranges, { end: history.end }] : ranges),
+        : shareService.dashboardTotals(ctx, ctx.baseCurrency, history ? [...ranges, { end: history.end }] : ranges, today.end),
       history ? this.repo.allTime(ctx.userId, history.ranges, history.end, accountId) : Promise.resolve(null),
+      categoryService.listDeleted(ctx),
     ]);
     const shownSummary = focusSummary ?? todaySummary;
 
@@ -141,6 +144,7 @@ export class DashboardService {
       yearToDateCategoryBreakdown,
       monthly,
       allTime,
+      deletedCategories,
       withShared: shared && shared.converter.target === todaySummary.currency
         ? combineWithShared(todaySummary.currentBalance, monthly, month, allTime, shared)
         : null,
@@ -205,8 +209,8 @@ interface History {
 
 /**
  * The all-time window and its trend: one entry per month while the history is
- * short, then one per year. The number of entries is bounded whatever dates
- * were typed, because the oldest yearly entry is open-ended.
+ * short, then one per year. The oldest entry is open-ended, so the trend covers
+ * everything and its length is bounded whatever dates were typed.
  */
 export function allTimeHistory(firstActivity: Date | null, thisYear: number, thisMonth: number): History {
   const last = thisYear * 12 + thisMonth;
@@ -219,7 +223,10 @@ export function allTimeHistory(firstActivity: Date | null, thisYear: number, thi
   const firstMonth = monthKey(firstYear, first % 12);
 
   if (months <= MAX_TREND_MONTHS) {
-    const ranges = Array.from({ length: months }, (_, i) => monthRange(Math.floor((first + i) / 12), (first + i) % 12));
+    const ranges = Array.from({ length: months }, (_, i): TrendRange => {
+      const { start, ...range } = monthRange(Math.floor((first + i) / 12), (first + i) % 12);
+      return i === 0 ? range : { ...range, start };
+    });
     return { firstMonth, months, end, unit: 'month', ranges };
   }
 

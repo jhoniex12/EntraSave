@@ -28,6 +28,10 @@ export interface UpdateCategoryData {
 export interface CategoryRepository {
   listForUser(userId: string): Promise<Category[]>;
   findByIdForUser(userId: string, id: string): Promise<Category | null>;
+  /** Like findByIdForUser, but also finds a soft-deleted category (read-only uses). */
+  findAnyByIdForUser(userId: string, id: string): Promise<Category | null>;
+  /** Soft-deleted categories, whose past transactions still need a name. */
+  listDeletedForUser(userId: string): Promise<Category[]>;
   countForUser(userId: string): Promise<number>;
   create(data: CreateCategoryData): Promise<Category>;
   update(userId: string, id: string, data: UpdateCategoryData): Promise<Category>;

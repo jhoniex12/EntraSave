@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LocalMonthSchema } from '@/utils/current-month';
 
 /**
  * Account sharing — Zod validation layer (ARCHITECTURE.md §8). Invite tokens
@@ -21,9 +22,13 @@ export type InviteTokenInput = z.infer<typeof InviteTokenSchema>;
 
 export const EmptyShareSchema = z.object({}).strict();
 
+/** `localMonth`: the viewer's own current month, which today's balances run through. */
+export const SharedAccountsSchema = z.object({ localMonth: LocalMonthSchema.optional() }).strict();
+
 export const SharedMonthSchema = z.object({
   shareId: Id,
   year: z.number().int().min(2000).max(2100),
   month: z.number().int().min(0).max(11),
+  localMonth: LocalMonthSchema.optional(),
 }).strict();
 export type SharedMonthInput = z.infer<typeof SharedMonthSchema>;

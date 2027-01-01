@@ -1,5 +1,6 @@
 import type { AuthContext } from '@/utils/auth-context';
 import { NotFoundError, ValidationError } from '@/utils/app-error';
+import { currentMonth } from '@/utils/current-month';
 import { fromUnits, toUnits, type CurrencyAmount } from '@/utils/money';
 import { fxService } from '@/services/fx.service';
 import { accountRepository } from '@/repositories/account.prisma';
@@ -15,6 +16,7 @@ import type {
   UpdateAccountInput,
   DeleteAccountInput,
   ListAccountsInput,
+  AccountSummaryInput,
   ReorderAccountsInput,
 } from '@/schemas/account.schema';
 
@@ -56,16 +58,14 @@ export class AccountService {
 
   async listWithSummary(
     ctx: AuthContext,
-    input: ListAccountsInput,
+    input: AccountSummaryInput,
   ): Promise<AccountSummaryDTO[]> {
-    const now = new Date();
-    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    const today = currentMonth(input.localMonth);
     const records = await this.repo.listSummariesForUser(
       ctx.userId,
       input.includeArchived,
-      monthStart,
-      monthEnd,
+      today.start,
+      today.end,
     );
     // Best-effort base-currency estimate for foreign accounts; the page still
     // loads (without estimates) when exchange rates are unavailable.
@@ -94,12 +94,10 @@ export class AccountService {
    * movement through the end of this month (the same window as the account and
    * dashboard balances), summed exactly per currency with no conversion.
    */
-  async balancesByCurrency(ctx: AuthContext): Promise<AccountBalancesDTO> {
-    const now = new Date();
-    const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+  async balancesByCurrency(ctx: AuthContext, localMonth?: string): Promise<AccountBalancesDTO> {
     const [openings, movements] = await Promise.all([
       this.repo.openingBalancesByCurrency(ctx.userId),
-      this.repo.movementsByCurrency(ctx.userId, monthEnd),
+      this.repo.movementsByCurrency(ctx.userId, currentMonth(localMonth).end),
     ]);
     const totals = new Map<string, bigint>();
     const add = (currency: string, units: bigint) => totals.set(currency, (totals.get(currency) ?? 0n) + units);

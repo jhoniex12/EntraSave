@@ -52,6 +52,18 @@ export class CategoryService {
     if (!category) throw new NotFoundError('Category not found');
   }
 
+  /** Like assertOwned, but a deleted category still counts: its past transactions can be read. */
+  async assertReadable(ctx: AuthContext, id: string): Promise<void> {
+    const category = await this.repo.findAnyByIdForUser(ctx.userId, id);
+    if (!category) throw new NotFoundError('Category not found');
+  }
+
+  /** Deleted categories that past transactions still refer to. */
+  async listDeleted(ctx: AuthContext): Promise<CategoryDTO[]> {
+    const categories = await this.repo.listDeletedForUser(ctx.userId);
+    return categories.map(toCategoryDTO);
+  }
+
   async getOwned(ctx: AuthContext, id: string): Promise<CategoryDTO> {
     const category = await this.repo.findByIdForUser(ctx.userId, id);
     if (!category) throw new NotFoundError('Category not found');

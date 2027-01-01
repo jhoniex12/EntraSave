@@ -9,7 +9,8 @@ import type {
 
 /**
  * Categories — Prisma adapter (ARCHITECTURE.md §1, §11). The ONLY place Prisma
- * is touched for categories. All queries scoped to `userId` + `deletedAt: null`.
+ * is touched for categories. All queries scoped to `userId` + `deletedAt: null`,
+ * except the two read-only lookups that name deleted categories in history.
  */
 class PrismaCategoryRepository implements CategoryRepository {
   async listForUser(userId: string): Promise<Category[]> {
@@ -21,6 +22,14 @@ class PrismaCategoryRepository implements CategoryRepository {
 
   async findByIdForUser(userId: string, id: string): Promise<Category | null> {
     return prisma.category.findFirst({ where: { id, userId, deletedAt: null } });
+  }
+
+  async findAnyByIdForUser(userId: string, id: string): Promise<Category | null> {
+    return prisma.category.findFirst({ where: { id, userId } });
+  }
+
+  async listDeletedForUser(userId: string): Promise<Category[]> {
+    return prisma.category.findMany({ where: { userId, deletedAt: { not: null } } });
   }
 
   async countForUser(userId: string): Promise<number> {

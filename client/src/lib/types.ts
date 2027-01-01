@@ -195,6 +195,8 @@ export interface MonthResponse {
     type: 'INCOME' | 'EXPENSE';
     amount: string;
   }>;
+  /** Names for deleted categories that past transactions still use. */
+  deletedCategories: CategoryDTO[];
 }
 
 export interface DashboardMonthDTO {
@@ -244,6 +246,8 @@ export interface DashboardSummaryDTO {
   monthly: DashboardMonthDTO[];
   /** All-time figures; null unless requested with `allTime`. */
   allTime: DashboardAllTimeDTO | null;
+  /** Names for deleted categories that the breakdowns can still contain. */
+  deletedCategories: CategoryDTO[];
   /**
    * The headline figures including accounts shared with you, in `currency`.
    * Null with nothing shared, a one-account filter, or no exchange rates.
