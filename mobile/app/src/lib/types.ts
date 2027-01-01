@@ -1,0 +1,247 @@
+/**
+ * COPY of client/src/lib/types.ts (the website), kept identical so both clients
+ * read the API the same way. Refresh with: cp ../../client/src/lib/types.ts src/lib/types.ts
+ * App-only types live in src/lib/app-types.ts.
+ */
+/**
+ * Client-side mirror of the API DTO contracts. These intentionally duplicate the
+ * server's `*.dto.ts` shapes (the two apps are separate packages — see
+ * CODING_STANDARDS.md §3). Money is always a string; dates are ISO strings.
+ */
+
+export type ActionError = {
+  code: string;
+  message: string;
+  fieldErrors?: Record<string, string[]>;
+  requestId?: string;
+  retryAfter?: number;
+};
+
+export type ActionResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: ActionError };
+
+export interface SessionUser {
+  email: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  baseCurrency: string;
+  roles: string[];
+  permissions: string[];
+  hasPassword: boolean;
+  googleLinked: boolean;
+  facebookLinked: boolean;
+  appleLinked: boolean;
+}
+
+/** Which sign-in providers the server has configured. */
+export interface AuthProvidersDTO {
+  googleEnabled: boolean;
+  facebookEnabled: boolean;
+  /** Website "Continue with Apple". */
+  appleEnabled: boolean;
+  /** Sign in with Apple in the iOS app. */
+  appleNativeEnabled: boolean;
+}
+
+export type OAuthProvider = 'google' | 'facebook' | 'apple';
+
+export interface AccountDTO {
+  id: string;
+  name: string;
+  type: string;
+  currency: string;
+  balance: string;
+  isArchived: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AccountSummaryDTO extends AccountDTO {
+  currentBalance: string;
+  incomeThisMonth: string;
+  expenseThisMonth: string;
+  netThisMonth: string;
+  /** Estimated current balance in the base currency; null if same currency or rates unavailable. */
+  baseCurrencyBalance: string | null;
+  /** Base-currency units per 1 account-currency unit; null if same currency or rates unavailable. */
+  exchangeRate: string | null;
+  /** Date ("YYYY-MM-DD") of the rate used; null as above. */
+  ratesAsOf: string | null;
+}
+
+export interface CategoryDTO {
+  id: string;
+  name: string;
+  kind: string; // INCOME | EXPENSE
+  color: string | null;
+}
+
+export interface BudgetDTO {
+  id: string;
+  categoryId: string;
+  amount: string;
+  period: 'MONTHLY';
+}
+
+export interface BudgetStatusDTO {
+  categoryId: string;
+  budgetAmount: string;
+  spentAmount: string;
+  usagePercent: number;
+  status: 'SAFE' | 'NEAR' | 'OVER';
+}
+
+export interface BudgetYearStatusDTO {
+  year: number;
+  months: BudgetStatusDTO[][];
+}
+
+export interface UserProfileDTO {
+  displayName: string | null;
+  email: string;
+  avatarUrl: string | null;
+  hasPassword: boolean;
+  googleLinked: boolean;
+  facebookLinked: boolean;
+  appleLinked: boolean;
+}
+
+/** Password vault: KDF parameters, lock state, and ciphertext only. */
+export interface VaultKeyDTO {
+  /** PIN for current vaults; PASSWORD for legacy vaults awaiting conversion. */
+  scheme: 'PIN' | 'PASSWORD';
+  kdf: 'PBKDF2-SHA256';
+  kdfSalt: string;
+  kdfIterations: number;
+  /** Legacy PASSWORD vaults only. */
+  verifierIv: string | null;
+  verifier: string | null;
+  lockedUntil: string | null;
+  keyVersion: number;
+}
+
+export interface VaultStateDTO {
+  key: VaultKeyDTO | null;
+}
+
+export interface VaultItemDTO {
+  id: string;
+  iv: string;
+  ciphertext: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TransactionDTO {
+  id: string;
+  accountId: string;
+  categoryId: string | null;
+  type: string;
+  amount: string;
+  currency: string;
+  description: string | null;
+  notes: string | null;
+  transferId: string | null;
+  occurredAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A calendar note or reminder. MONTHLY notes repeat on the same day each month. */
+export interface NoteDTO {
+  id: string;
+  title: string;
+  details: string | null;
+  repeat: 'NONE' | 'MONTHLY';
+  /** "YYYY-MM-DD": the note's day, or the first day a MONTHLY note repeats from. */
+  startDate: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A note as it falls in a requested month. */
+export interface NoteOccurrenceDTO extends NoteDTO {
+  /** "YYYY-MM-DD" day of this occurrence. */
+  date: string;
+  /** Whether this occurrence has been ticked off (each month separately). */
+  done: boolean;
+}
+
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+export interface MonthResponse {
+  items: TransactionDTO[];
+  nextCursor: string | null;
+  /** Currency of every summary amount (account currency, or base for all accounts). */
+  currency: string;
+  /** Date of the exchange rates used, or null when nothing was converted. */
+  ratesAsOf: string | null;
+  income: string;
+  expense: string;
+  net: string;
+  startingBalance: string;
+  currentBalance: string;
+  isManualStart: boolean;
+  categorySummary: Array<{
+    categoryId: string | null;
+    type: 'INCOME' | 'EXPENSE';
+    amount: string;
+  }>;
+}
+
+export interface DashboardMonthDTO {
+  key: string;
+  label: string;
+  income: string;
+  expense: string;
+  net: string;
+}
+
+export interface DashboardSummaryDTO {
+  /** The year shown. */
+  year: number;
+  /** The month shown (0-based) by the *ThisMonth fields and categoryBreakdown. */
+  month: number;
+  /** Earliest year with activity: the lower bound for year navigation. */
+  firstYear: number;
+  /** Always today's balance, whatever period is shown. */
+  totalBalance: string;
+  accountCount: number;
+  currency: string;
+  /** Date of the exchange rates used, or null when nothing was converted. */
+  ratesAsOf: string | null;
+  incomeThisMonth: string;
+  expenseThisMonth: string;
+  netThisMonth: string;
+  yearToDate: { income: string; expense: string; net: string };
+  categoryBreakdown: Array<{ categoryId: string | null; type: 'INCOME' | 'EXPENSE'; amount: string }>;
+  yearToDateCategoryBreakdown: Array<{ categoryId: string | null; type: 'INCOME' | 'EXPENSE'; amount: string }>;
+  /** The shown year, January → December (→ the present month for the current year). */
+  monthly: DashboardMonthDTO[];
+}
+
+export interface FxRatesDTO {
+  base: string;
+  asOf: string;
+  source: string;
+  /** Units of each currency per 1 unit of `base`. */
+  rates: Record<string, string>;
+}
+
+export interface FxConversionDTO {
+  amount: string;
+  currency: string;
+  ratesAsOf: string | null;
+}
+
+export const ACCOUNT_TYPES = [
+  'SAVINGS',
+  'CASH',
+  'OTHER',
+] as const;
+
+export const TRANSACTION_TYPES = ['INCOME', 'EXPENSE'] as const;

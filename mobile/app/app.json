@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "EntraSave",
+    "slug": "entrasave",
+    "version": "1.1.0",
+    "scheme": "entrasave",
+    "orientation": "portrait",
+    "icon": "./assets/brand/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.entrasave.app",
+      "supportsTablet": false,
+      "usesAppleSignIn": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "LSApplicationCategoryType": "public.app-category.finance",
+        "NSFaceIDUsageDescription": "Unlock your EntraSave password vault with Face ID."
+      }
+    },
+    "android": {
+      "package": "com.entrasave.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/android-icon-foreground.png",
+        "monochromeImage": "./assets/brand/android-icon-monochrome.png",
+        "backgroundColor": "#FFFFFF"
+      },
+      "permissions": [],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/brand/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-apple-authentication",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/brand/splash-logo.png",
+          "imageWidth": 120,
+          "resizeMode": "contain",
+          "backgroundColor": "#064C39",
+          "dark": {
+            "image": "./assets/brand/splash-logo.png",
+            "backgroundColor": "#053527"
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
