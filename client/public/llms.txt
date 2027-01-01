@@ -11,7 +11,7 @@ EntraSave runs in any modern browser on desktop and mobile, and has an iPhone ap
 - Budgets: a monthly spending limit per expense category, with alerts when spending is near or over the limit.
 - Calendar: each day's income, expenses and transfers on a month grid, plus notes and monthly reminders shown in the app.
 - Multiple currencies: totals are estimated in a base currency the user chooses, using European Central Bank reference rates.
-- Dashboard: monthly and yearly income, expenses and net, a category breakdown, a trend for the current year and recent activity.
+- Dashboard: all-time, yearly or monthly income, expenses and net, a category breakdown, a cash-flow trend and recent activity.
 - Shared accounts: an account can be shared view-only with other EntraSave users through a single-use invite link; they see its balance and transactions, can't change anything, and their dashboard can show totals with and without shared accounts.
 - Password vault: website logins encrypted in the browser and unlocked with a 6-digit PIN, with lockout after repeated wrong PINs.
 - Sign in with email and password, Google, Facebook or Apple. Light, dark and system themes.

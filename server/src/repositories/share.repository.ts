@@ -115,10 +115,13 @@ export interface ShareRepository {
   deleteShareAsViewer(viewerId: string, shareId: string): Promise<string | null>;
   listSharedAccounts(viewerId: string, monthStart: Date, monthEnd: Date): Promise<SharedAccountRecord[]>;
   sharedMonth(viewerId: string, shareId: string, from: Date, to: Date, limit: number): Promise<SharedMonthRecord | null>;
-  /** Inputs for the dashboard's "with shared" figures across every account shared with the viewer. */
+  /**
+   * Inputs for the dashboard's "with shared" figures across every account shared
+   * with the viewer. A range without `start` covers everything before its `end`.
+   */
   dashboardTotals(
     viewerId: string,
-    ranges: Array<{ start: Date; end: Date }>,
+    ranges: Array<{ start?: Date; end: Date }>,
     balanceBefore: Date,
   ): Promise<{ accountCount: number; months: ShareTypeTotal[][]; openings: CurrencyAmount[]; movements: ShareTypeTotal[] }>;
 }

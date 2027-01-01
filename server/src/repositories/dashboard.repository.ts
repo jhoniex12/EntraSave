@@ -18,6 +18,16 @@ export interface MonthRange {
   end: Date;
 }
 
+/** One bar of a trend. Without `start` it covers everything before `end`. */
+export interface TrendRange {
+  key: string;
+  label: string;
+  /** UTC, inclusive. */
+  start?: Date;
+  /** UTC, exclusive. */
+  end: Date;
+}
+
 /** Sum of one transaction type in one currency. */
 export interface DashboardTypeTotal extends CurrencyAmount {
   type: string;
@@ -39,7 +49,18 @@ export interface DashboardOverview {
   firstActivity: Date | null;
 }
 
+export interface DashboardAllTime {
+  /** Totals by (type, currency), in `ranges` order. */
+  buckets: DashboardTypeTotal[][];
+  /** Category totals for everything before `end`. */
+  categoryBreakdown: DashboardCategoryTotal[];
+}
+
 export interface DashboardRepository {
+  /** Date of the earliest (non-deleted) transaction, optionally in one account. */
+  firstActivity(userId: string, accountId?: string): Promise<Date | null>;
+  /** Totals per range, plus category totals for everything before `end`. */
+  allTime(userId: string, ranges: TrendRange[], end: Date, accountId?: string): Promise<DashboardAllTime>;
   /**
    * When `accountId` is set, every aggregate (monthly, category breakdowns) is
    * scoped to that single account.

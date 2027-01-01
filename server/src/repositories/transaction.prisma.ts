@@ -176,7 +176,7 @@ class PrismaTransactionRepository implements TransactionRepository {
 
   async categoryTotals(
     userId: string,
-    from: Date,
+    from: Date | undefined,
     to: Date,
     categoryId?: string,
     accountId?: string,
@@ -190,7 +190,7 @@ class PrismaTransactionRepository implements TransactionRepository {
         type: { in: ['INCOME', 'EXPENSE'] },
         ...(categoryId ? { categoryId } : {}),
         ...(accountId ? { accountId } : {}),
-        occurredAt: { gte: from, lt: to },
+        occurredAt: { ...(from ? { gte: from } : {}), lt: to },
       },
     });
     return rows

@@ -205,6 +205,22 @@ export interface DashboardMonthDTO {
   net: string;
 }
 
+/** Everything recorded up to the end of the current month. */
+export interface DashboardAllTimeDTO {
+  /** "YYYY-MM" of the earliest activity. */
+  firstMonth: string;
+  /** Months from `firstMonth` through the current one, at least 1. */
+  months: number;
+  income: string;
+  expense: string;
+  net: string;
+  categoryBreakdown: Array<{ categoryId: string | null; type: 'INCOME' | 'EXPENSE'; amount: string }>;
+  /** What one trend entry covers: months for a short history, otherwise years. */
+  trendUnit: 'month' | 'year';
+  /** Oldest first. Keys are "YYYY-MM" or "YYYY"; the oldest years may be folded into one ("To 2015"). */
+  trend: DashboardMonthDTO[];
+}
+
 export interface DashboardSummaryDTO {
   /** The year shown. */
   year: number;
@@ -226,6 +242,8 @@ export interface DashboardSummaryDTO {
   yearToDateCategoryBreakdown: Array<{ categoryId: string | null; type: 'INCOME' | 'EXPENSE'; amount: string }>;
   /** The shown year, January → December (→ the present month for the current year). */
   monthly: DashboardMonthDTO[];
+  /** All-time figures; null unless requested with `allTime`. */
+  allTime: DashboardAllTimeDTO | null;
   /**
    * The headline figures including accounts shared with you, in `currency`.
    * Null with nothing shared, a one-account filter, or no exchange rates.
@@ -240,6 +258,8 @@ export interface DashboardWithSharedDTO {
   expenseThisMonth: string;
   netThisMonth: string;
   yearToDate: { income: string; expense: string; net: string };
+  /** Null unless requested with `allTime`. */
+  allTime: { income: string; expense: string; net: string } | null;
   ratesAsOf: string | null;
 }
 

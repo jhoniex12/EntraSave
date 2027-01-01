@@ -212,7 +212,7 @@ class PrismaShareRepository implements ShareRepository {
     };
   }
 
-  async dashboardTotals(viewerId: string, ranges: Array<{ start: Date; end: Date }>, balanceBefore: Date) {
+  async dashboardTotals(viewerId: string, ranges: Array<{ start?: Date; end: Date }>, balanceBefore: Date) {
     const account = sharedWith(viewerId);
     const typeTotals = (occurredAt: Prisma.DateTimeFilter) =>
       prisma.transaction.groupBy({
@@ -223,7 +223,7 @@ class PrismaShareRepository implements ShareRepository {
     const accountCount = await prisma.account.count({ where: account });
     if (accountCount === 0) return { accountCount, months: [], openings: [], movements: [] };
     const [months, openingRows, movements] = await Promise.all([
-      Promise.all(ranges.map((r) => typeTotals({ gte: r.start, lt: r.end }))),
+      Promise.all(ranges.map((r) => typeTotals({ ...(r.start ? { gte: r.start } : {}), lt: r.end }))),
       prisma.account.groupBy({ by: ['currency'], _sum: { balance: true }, where: account }),
       typeTotals({ lt: balanceBefore }),
     ]);

@@ -108,8 +108,8 @@ decisions to `authService`.
   budgets) and light/dark/system theme.
 - Personal password vault: client-side encryption unlocked by a 6-digit PIN,
   server-enforced wrong-PIN lockout, PIN change, auto-lock, and vault reset.
-- Dashboard month/year summaries, category summary, current-year trend,
-  recent activity, and account balances.
+- Dashboard summaries for all time (the default), a year or a month, category
+  summary, cash-flow trend (whole history, or the shown year), recent activity, and account balances.
 - Responsive desktop and mobile navigation and dialogs.
 - Budgets page (monthly performance by category).
 - Calendar page: a month grid of each day's transactions and transfers, with a

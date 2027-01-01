@@ -5,12 +5,18 @@ import type {
   DashboardRepository,
   DashboardTypeTotal,
   MonthRange,
+  TrendRange,
 } from '@/repositories/dashboard.repository';
-import type { DashboardMonthDTO, DashboardSummaryDTO, DashboardWithSharedDTO } from '@/dto/dashboard.dto';
+import type { DashboardAllTimeDTO, DashboardMonthDTO, DashboardSummaryDTO, DashboardWithSharedDTO } from '@/dto/dashboard.dto';
 import { shareService, type SharedDashboardTotals } from '@/services/share.service';
 import { fxService } from '@/services/fx.service';
 import { mergeCategoryTotals, transactionService } from '@/services/transaction.service';
 import { ValidationError } from '@/utils/app-error';
+
+/** Up to this many months of history, the all-time trend is monthly; beyond it, yearly. */
+const MAX_TREND_MONTHS = 18;
+/** Most years the all-time trend lists; older ones fold into the first entry. */
+const MAX_TREND_YEARS = 12;
 
 /**
  * Dashboard — service layer (ARCHITECTURE.md §8, §10). Owns the (pure) date
@@ -26,11 +32,12 @@ export class DashboardService {
    * one). The monthly trend covers that whole year, or January → this month for
    * the current year. `month` picks the month the *ThisMonth figures and the
    * monthly category breakdown describe: by default the latest month shown.
-   * The total balance is always today's.
+   * The total balance is always today's. `allTime` adds the figures for
+   * everything recorded up to the end of the current month.
    */
   async getSummary(
     ctx: AuthContext,
-    input: { accountId?: string; year?: number; month?: number } = {},
+    input: { accountId?: string; year?: number; month?: number; allTime?: boolean } = {},
   ): Promise<DashboardSummaryDTO> {
     const { accountId } = input;
     const now = new Date();
@@ -47,19 +54,27 @@ export class DashboardService {
       start: new Date(Date.UTC(year, 0, 1)),
       end: new Date(Date.UTC(year, lastMonth + 1, 1)),
     };
+    const history = input.allTime
+      ? allTimeHistory(await this.repo.firstActivity(ctx.userId, accountId), thisYear, thisMonth)
+      : null;
     const showsToday = year === thisYear && month === thisMonth;
     // `accountId` (optional) scopes the whole summary — balances, monthly trend,
     // year totals and category breakdowns — to one account. getMonthSummary
     // also proves the caller owns that account and picks the display currency.
     // The shown month uses the same month summary as the Transactions page, so
     // both agree; today's summary also supplies the current balance.
-    const [overview, todaySummary, focusSummary, shared] = await Promise.all([
+    const [overview, todaySummary, focusSummary, shared, allTimeTotals] = await Promise.all([
       this.repo.overview(ctx.userId, ranges, yearToDate, focus, accountId),
       transactionService.getMonthSummary(ctx, thisYear, thisMonth, accountId),
       showsToday ? Promise.resolve(null) : transactionService.getMonthSummary(ctx, year, month, accountId),
       // Accounts shared with the caller join only the all-accounts view. The
       // own summary is in the base currency there, so convert into it.
-      accountId ? Promise.resolve(null) : shareService.dashboardTotals(ctx, ctx.baseCurrency, ranges),
+      // The all-time total rides along as one extra range after the months: a
+      // shared account's history can start before the caller's own.
+      accountId
+        ? Promise.resolve(null)
+        : shareService.dashboardTotals(ctx, ctx.baseCurrency, history ? [...ranges, { end: history.end }] : ranges),
+      history ? this.repo.allTime(ctx.userId, history.ranges, history.end, accountId) : Promise.resolve(null),
     ]);
     const shownSummary = focusSummary ?? todaySummary;
 
@@ -67,6 +82,8 @@ export class DashboardService {
       ...overview.months.flatMap((m) => m.totals.map((row) => row.currency)),
       ...overview.categoryBreakdown.map((row) => row.currency),
       ...overview.yearToDateCategoryBreakdown.map((row) => row.currency),
+      ...(allTimeTotals?.buckets.flat() ?? []).map((row) => row.currency),
+      ...(allTimeTotals?.categoryBreakdown ?? []).map((row) => row.currency),
     ]);
     // Scoped to one account, transfers count as income (received) / expense
     // (sent); across all accounts they are internal moves and are excluded.
@@ -81,24 +98,32 @@ export class DashboardService {
       if (exact) {
         return { key: m.key, label: m.label, income: exact.income, expense: exact.expense, net: exact.net };
       }
-      const income = sumOf(m.totals, incomeTypes);
-      const expense = sumOf(m.totals, expenseTypes);
-      return {
-        key: m.key,
-        label: m.label,
-        income: fromUnits(income),
-        expense: fromUnits(expense),
-        net: fromUnits(income - expense),
-      };
+      return toMonthDTO(m, sumOf(m.totals, incomeTypes), sumOf(m.totals, expenseTypes));
     });
     const shown = monthly[month];
     // The month ranges tile the year-to-date window exactly, so the year's
     // totals are the sum of the monthly figures.
-    const ytdIncome = monthly.reduce((total, m) => total + toUnits(m.income), 0n);
-    const ytdExpense = monthly.reduce((total, m) => total + toUnits(m.expense), 0n);
+    const yearFigures = sumFigures(monthly);
 
     const categoryBreakdown = mergeCategoryTotals(overview.categoryBreakdown, converter);
     const yearToDateCategoryBreakdown = mergeCategoryTotals(overview.yearToDateCategoryBreakdown, converter);
+
+    let allTime: DashboardAllTimeDTO | null = null;
+    if (history && allTimeTotals) {
+      const trend = history.ranges.map((range, i) => {
+        const totals = allTimeTotals.buckets[i] ?? [];
+        return toMonthDTO(range, sumOf(totals, incomeTypes), sumOf(totals, expenseTypes));
+      });
+      allTime = {
+        firstMonth: history.firstMonth,
+        months: history.months,
+        // The ranges tile the whole history, so the trend adds up to the totals.
+        ...sumFigures(trend),
+        categoryBreakdown: mergeCategoryTotals(allTimeTotals.categoryBreakdown, converter),
+        trendUnit: history.unit,
+        trend,
+      };
+    }
 
     return {
       year,
@@ -111,16 +136,13 @@ export class DashboardService {
       incomeThisMonth: shown?.income ?? '0',
       expenseThisMonth: shown?.expense ?? '0',
       netThisMonth: shown?.net ?? '0',
-      yearToDate: {
-        income: fromUnits(ytdIncome),
-        expense: fromUnits(ytdExpense),
-        net: fromUnits(ytdIncome - ytdExpense),
-      },
+      yearToDate: yearFigures,
       categoryBreakdown,
       yearToDateCategoryBreakdown,
       monthly,
+      allTime,
       withShared: shared && shared.converter.target === todaySummary.currency
-        ? combineWithShared(todaySummary.currentBalance, monthly, month, shared)
+        ? combineWithShared(todaySummary.currentBalance, monthly, month, allTime, shared)
         : null,
     };
   }
@@ -131,8 +153,11 @@ function combineWithShared(
   ownBalance: string,
   monthly: DashboardMonthDTO[],
   month: number,
+  allTime: DashboardAllTimeDTO | null,
   shared: SharedDashboardTotals,
 ): DashboardWithSharedDTO {
+  // The all-time range, when asked for, follows the months.
+  const sharedAllTime = shared.months[monthly.length];
   const income = monthly.map((m, i) => toUnits(m.income) + (shared.months[i]?.income ?? 0n));
   const expense = monthly.map((m, i) => toUnits(m.expense) + (shared.months[i]?.expense ?? 0n));
   const monthIncome = income[month] ?? 0n;
@@ -145,21 +170,84 @@ function combineWithShared(
     incomeThisMonth: fromUnits(monthIncome),
     expenseThisMonth: fromUnits(monthExpense),
     netThisMonth: fromUnits(monthIncome - monthExpense),
-    yearToDate: { income: fromUnits(ytdIncome), expense: fromUnits(ytdExpense), net: fromUnits(ytdIncome - ytdExpense) },
+    yearToDate: figures(ytdIncome, ytdExpense),
+    allTime: allTime && sharedAllTime
+      ? figures(toUnits(allTime.income) + sharedAllTime.income, toUnits(allTime.expense) + sharedAllTime.expense)
+      : null,
     ratesAsOf: shared.converter.ratesAsOf,
   };
+}
+
+function figures(income: bigint, expense: bigint) {
+  return { income: fromUnits(income), expense: fromUnits(expense), net: fromUnits(income - expense) };
+}
+
+function sumFigures(rows: Array<{ income: string; expense: string }>) {
+  return figures(
+    rows.reduce((total, row) => total + toUnits(row.income), 0n),
+    rows.reduce((total, row) => total + toUnits(row.expense), 0n),
+  );
+}
+
+function toMonthDTO(range: { key: string; label: string }, income: bigint, expense: bigint): DashboardMonthDTO {
+  return { key: range.key, label: range.label, ...figures(income, expense) };
+}
+
+interface History {
+  firstMonth: string;
+  months: number;
+  /** End of the current month: like the balance, all time leaves out later months. */
+  end: Date;
+  unit: 'month' | 'year';
+  /** Tile everything before `end`. */
+  ranges: TrendRange[];
+}
+
+/**
+ * The all-time window and its trend: one entry per month while the history is
+ * short, then one per year. The number of entries is bounded whatever dates
+ * were typed, because the oldest yearly entry is open-ended.
+ */
+export function allTimeHistory(firstActivity: Date | null, thisYear: number, thisMonth: number): History {
+  const last = thisYear * 12 + thisMonth;
+  const first = firstActivity
+    ? Math.min(firstActivity.getUTCFullYear() * 12 + firstActivity.getUTCMonth(), last)
+    : last;
+  const firstYear = Math.floor(first / 12);
+  const months = last - first + 1;
+  const end = new Date(Date.UTC(thisYear, thisMonth + 1, 1));
+  const firstMonth = monthKey(firstYear, first % 12);
+
+  if (months <= MAX_TREND_MONTHS) {
+    const ranges = Array.from({ length: months }, (_, i) => monthRange(Math.floor((first + i) / 12), (first + i) % 12));
+    return { firstMonth, months, end, unit: 'month', ranges };
+  }
+
+  const from = Math.max(firstYear, thisYear - MAX_TREND_YEARS + 1);
+  const ranges = Array.from({ length: thisYear - from + 1 }, (_, i): TrendRange => {
+    const year = from + i;
+    return {
+      key: String(year),
+      label: i === 0 && firstYear < from ? `To ${year}` : String(year),
+      ...(i === 0 ? {} : { start: new Date(Date.UTC(year, 0, 1)) }),
+      end: year === thisYear ? end : new Date(Date.UTC(year + 1, 0, 1)),
+    };
+  });
+  return { firstMonth, months, end, unit: 'year', ranges };
 }
 
 /** January → `lastMonth` (0-based) of `year`, as UTC month windows. */
 function yearMonths(year: number, lastMonth: number): MonthRange[] {
   const ranges: MonthRange[] = [];
-  for (let month = 0; month <= lastMonth; month++) {
-    const start = new Date(Date.UTC(year, month, 1));
-    const end = new Date(Date.UTC(year, month + 1, 1));
-    const label = start.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
-    ranges.push({ key: monthKey(year, month), label, start, end });
-  }
+  for (let month = 0; month <= lastMonth; month++) ranges.push(monthRange(year, month));
   return ranges;
+}
+
+function monthRange(year: number, month: number): MonthRange {
+  const start = new Date(Date.UTC(year, month, 1));
+  const end = new Date(Date.UTC(year, month + 1, 1));
+  const label = start.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
+  return { key: monthKey(year, month), label, start, end };
 }
 
 function monthKey(year: number, month: number): string {

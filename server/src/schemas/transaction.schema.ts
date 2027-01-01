@@ -90,8 +90,10 @@ export const GetMonthSchema = z.object({
   month: z.number().int().min(0).max(11),
   categoryId: z.string().cuid().optional(),
   accountId: z.string().cuid().optional(),
-  // 'month' reads a single calendar month; 'year' aggregates the whole year.
-  period: z.enum(['month', 'year']).default('month'),
+  // 'month' reads a single calendar month; 'year' aggregates the whole year;
+  // 'all' covers everything up to the end of the current month (year and month
+  // are then ignored), like the dashboard's all-time figures.
+  period: z.enum(['month', 'year', 'all']).default('month'),
   /** Opaque keyset cursor from the previous page (for the transaction list). */
   cursor: z.string().optional(),
 });

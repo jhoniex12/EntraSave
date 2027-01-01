@@ -168,6 +168,8 @@ export class TransactionService {
   /**
    * All transactions for a single calendar month (UTC), newest first, plus the
    * month's income/expense/net totals. `month` is 0-based (0 = January).
+   * `period` widens that to the whole year, or to everything up to the end of
+   * the current month ('all', which ignores `year` and `month`).
    */
   async getMonth(
     ctx: AuthContext,
@@ -175,7 +177,7 @@ export class TransactionService {
     month: number,
     categoryId?: string,
     accountId?: string,
-    period: 'month' | 'year' = 'month',
+    period: 'month' | 'year' | 'all' = 'month',
     cursor?: string,
   ): Promise<MonthSummary & {
     items: TransactionDTO[];
@@ -191,12 +193,16 @@ export class TransactionService {
     // currency — the baseline and display currency for that account's view.
     const account = accountId ? await accountService.getOwned(ctx, accountId) : null;
     const isYear = period === 'year';
-    const from = new Date(Date.UTC(year, isYear ? 0 : month, 1));
-    const to = new Date(Date.UTC(isYear ? year + 1 : year, isYear ? 0 : month + 1, 1));
+    const isAll = period === 'all';
+    const now = new Date();
+    const from = isAll ? undefined : new Date(Date.UTC(year, isYear ? 0 : month, 1));
+    const to = isAll
+      ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
+      : new Date(Date.UTC(isYear ? year + 1 : year, isYear ? 0 : month + 1, 1));
     // Per-account summaries use the account's own opening balance and ignore the
-    // user-set starting-balance override (an all-accounts, per-month concept). A
-    // year view always uses the computed running balance.
-    const override = isYear || account ? null : await balanceService.getStartingBalance(ctx, year, month);
+    // user-set starting-balance override (an all-accounts, per-month concept).
+    // Year and all-time views always use the computed running balance.
+    const override = period !== 'month' || account ? null : await balanceService.getStartingBalance(ctx, year, month);
     // Keyset pagination: fetch one extra row to know whether another page exists.
     const seek = decodeCursor(cursor);
     const [rows, totals, categoryRows] = await Promise.all([
@@ -246,10 +252,13 @@ export class TransactionService {
     return composeSummary(totals, converter, account !== null, override);
   }
 
-  /** Opening balances plus per-currency activity in, and (if needed) before, the period. */
+  /**
+   * Opening balances plus per-currency activity in, and (if needed) before, the
+   * period. Without `from` the period has no beginning, so nothing precedes it.
+   */
   private async loadPeriodTotals(
     ctx: AuthContext,
-    from: Date,
+    from: Date | undefined,
     to: Date,
     account: AccountDTO | null,
     override: string | null,
@@ -260,7 +269,7 @@ export class TransactionService {
         : accountService.openingBalances(ctx),
       this.repo.totalsByTypeAndCurrency(ctx.userId, { from, to }, account?.id),
       // A user override replaces the computed start, so prior history is unneeded.
-      override === null
+      override === null && from
         ? this.repo.totalsByTypeAndCurrency(ctx.userId, { to: from }, account?.id)
         : Promise.resolve([]),
     ]);

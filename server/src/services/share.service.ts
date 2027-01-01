@@ -28,7 +28,7 @@ const INFLOW = new Set(['INCOME', 'TRANSFER_IN']);
 export interface SharedDashboardTotals {
   accountCount: number;
   converter: MoneyConverter;
-  /** Shared INCOME / EXPENSE per month (transfers excluded), in the converter's currency. */
+  /** Shared INCOME / EXPENSE per requested range (transfers excluded), in the converter's currency. */
   months: Array<{ income: bigint; expense: bigint }>;
   /** Today's balance of every shared account, converted. */
   balance: bigint;
@@ -175,7 +175,7 @@ export class ShareService {
   async dashboardTotals(
     ctx: AuthContext,
     target: string,
-    ranges: Array<{ start: Date; end: Date }>,
+    ranges: Array<{ start?: Date; end: Date }>,
   ): Promise<SharedDashboardTotals | null> {
     const totals = await this.repo.dashboardTotals(ctx.userId, ranges, monthEnd(new Date()));
     if (totals.accountCount === 0) return null;

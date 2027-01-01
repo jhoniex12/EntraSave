@@ -436,20 +436,21 @@ The dashboard answers one question: "am I saving this month, and is any
 spending over budget?" It loads account summaries, categories, recent
 transactions, budget status, and an aggregate dashboard response.
 
-- Header: period arrows (any past month or year back to the first year with
-  activity, never the future; "Today" returns), account filter, Month/Year
-  switch, an "est." currency pill when totals include converted amounts, and
+- Header: All time/Year/Month switch (All time is the default), period arrows in
+  Year and Month (any past month or year back to the first year with activity,
+  never the future; "Today" returns), account filter, an "est." currency pill when totals include converted amounts, and
   Add transaction.
 - KPI cards: total balance, income, expenses, net income, savings rate. Each has one neutral
-  baseline: the previous month in Month mode, the monthly average in Year mode.
+  baseline: the previous month in Month mode, the monthly average in Year and All time.
   The current month is unfinished, so it is never coloured against a full month.
-- Budgets: this month's spending against each budget, most-used first. A
+- Budgets: the shown month's spending (this month in All time) against each budget, most-used first. A
   near-limit bar is amber; an over-budget bar is red with a ▲ and the limit
   marked. Each row opens that category's transactions.
 - Categories: a ranked list with share bars (Spending / Income), following the
   period switch; the rows plus "Other" sum to the period total.
 - Cash flow: income vs expenses per month of the shown year (January to now for
-  the current year); only the current month is dashed.
+  the current year). In All time it covers the whole history: by month up to 18
+  months, by year beyond that. Only the current month or year is dashed.
 - Recent activity, and account balances ranked in the base currency.
 
 `POST /dashboard/summary` takes optional `year` and `month` (0-based). The
@@ -459,6 +460,14 @@ the latest month shown) drives the *ThisMonth fields and the monthly category
 breakdown. `totalBalance` is always today's. The response echoes `year`/`month`
 and gives `firstYear` (earliest activity) so clients can bound navigation. The
 iOS Home chart steps through years the same way.
+
+With `allTime: true` the response also carries `allTime` (and
+`withShared.allTime`): income, expense, net, category totals and the trend for
+everything up to the end of the current month, the same cut-off as the balance.
+It is opt-in because it costs extra queries, whose number is bounded: at most 18
+monthly or 12 yearly entries, with the oldest year open-ended ("To 2015").
+`POST /transactions/month` takes `period: 'all'` with the same window, so an
+all-time category on the dashboard opens a list with the same total.
 
 With nothing filtered, `POST /dashboard/summary` also returns `withShared`
 when accounts are shared with the caller: the same headline figures (balance,

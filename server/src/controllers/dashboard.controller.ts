@@ -15,6 +15,8 @@ export const dashboardSummary = defineRoute({
     // Any past year can be shown; month is 0-based, as elsewhere in the API.
     year: z.number().int().min(2000).max(2100).optional(),
     month: z.number().int().min(0).max(11).optional(),
+    // Also return the all-time figures (they cost extra queries, so opt in).
+    allTime: z.boolean().optional(),
   }).strict(),
   handler: ({ ctx, input }) => dashboardService.getSummary(ctx, input),
   audit: false,

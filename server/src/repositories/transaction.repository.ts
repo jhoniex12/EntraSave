@@ -89,10 +89,10 @@ export interface TransactionRepository {
     range: { from?: Date; to: Date },
     accountId?: string,
   ): Promise<TypeCurrencyTotal[]>;
-  /** Income/expense totals per (category, type, currency) in `[from, to)`. */
+  /** Income/expense totals per (category, type, currency) in `[from, to)`; no `from` means everything before `to`. */
   categoryTotals(
     userId: string,
-    from: Date,
+    from: Date | undefined,
     to: Date,
     categoryId?: string,
     accountId?: string,

@@ -13,7 +13,7 @@ import { CashFlowChart } from '@/components/dashboard/cash-flow-chart';
 import { AccountBalances } from '@/components/dashboard/account-balances';
 import { RecentActivity } from '@/components/dashboard/recent-activity';
 
-type Period = 'month' | 'year';
+type Period = 'all' | 'year' | 'month';
 
 export function DashboardPage() {
   const { user } = useAuth();
@@ -23,14 +23,15 @@ export function DashboardPage() {
   const [recent, setRecent] = useState<TransactionDTO[]>([]);
   const [budgets, setBudgets] = useState<BudgetStatusDTO[]>([]);
   const [currencyBalances, setCurrencyBalances] = useState<AccountBalancesDTO['balances']>([]);
-  const [period, setPeriod] = useState<Period>('month');
+  const [period, setPeriod] = useState<Period>('all');
   const [accountId, setAccountId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(true);
   const seq = useRef(0);
 
-  // The shown period. Month view steps through months (across years); year view
-  // steps through years. Both start at today and never go past it.
+  // The shown period: all time by default. Year and month views step through
+  // years and months (across years); both start at today and never go past it.
+  // All time keeps year/month on today, which is what the budgets panel shows.
   const now = new Date();
   const thisYear = now.getUTCFullYear();
   const thisMonth = now.getUTCMonth();
@@ -46,6 +47,11 @@ export function DashboardPage() {
     : year === thisYear
       ? `Jan – ${now.toLocaleDateString('en-AU', { month: 'short', timeZone: 'UTC' })} ${year}`
       : String(year);
+
+  function changePeriod(next: Period) {
+    if (next === 'all') showLatest();
+    setPeriod(next);
+  }
 
   function step(delta: number) {
     if (period === 'year') {
@@ -86,11 +92,12 @@ export function DashboardPage() {
   // Summary + recent activity follow the account filter. Old numbers stay on
   // screen (dimmed) while new ones load; a late response for an earlier filter
   // never overwrites a newer one.
+  const wantsAllTime = period === 'all';
   useEffect(() => {
     const n = ++seq.current;
     setRefreshing(true);
     Promise.all([
-      api.dashboard.summary({ ...(accountId ? { accountId } : {}), year, month }),
+      api.dashboard.summary({ ...(accountId ? { accountId } : {}), ...(wantsAllTime ? { allTime: true } : {}), year, month }),
       api.transactions.list({ pageSize: 6, accountId: accountId || undefined }),
     ])
       .then(([nextSummary, nextRecent]) => {
@@ -106,7 +113,7 @@ export function DashboardPage() {
       .finally(() => {
         if (n === seq.current) setRefreshing(false);
       });
-  }, [accountId, year, month]);
+  }, [accountId, year, month, wantsAllTime]);
 
   const accountName = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts]);
   const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
@@ -117,7 +124,12 @@ export function DashboardPage() {
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div className="min-w-0">
         <h1 className="truncate text-2xl font-semibold tracking-[-0.04em] text-ink sm:text-[32px]">Hi, {firstName}</h1>
-        <div className="-ml-2 mt-1 flex items-center gap-0.5 text-sm">
+        {period === 'all' ? (
+          <p className="mt-1 flex min-h-10 items-center gap-1.5 text-sm" aria-live="polite">
+            <span className="font-medium text-ink-2">All time</span>
+            {summary?.allTime && <span className="text-muted">· since {monthYear(summary.allTime.firstMonth)}</span>}
+          </p>
+        ) : <div className="-ml-2 mt-1 flex items-center gap-0.5 text-sm">
           <button type="button" onClick={() => step(-1)} disabled={atStart} aria-label={period === 'month' ? 'Previous month' : 'Previous year'} className="grid size-10 place-items-center rounded-full text-muted hover:bg-soft hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent">
             <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
           </button>
@@ -128,7 +140,7 @@ export function DashboardPage() {
           {!(year === thisYear && month === thisMonth) && (
             <button type="button" onClick={showLatest} className="ml-1 min-h-10 rounded-full px-3 text-[13px] font-semibold text-money hover:bg-money/10">Today</button>
           )}
-        </div>
+        </div>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {accounts.length > 1 && (
@@ -145,7 +157,7 @@ export function DashboardPage() {
             <svg aria-hidden viewBox="0 0 24 24" className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth={1.5}><path d="m7 10 5 5 5-5" /></svg>
           </label>
         )}
-        <div className="min-w-0 flex-1 sm:w-40 sm:flex-none"><Segmented label="Summary period" value={period} onChange={setPeriod} options={[{ value: 'month', label: 'Month' }, { value: 'year', label: 'Year' }]} /></div>
+        <div className="min-w-0 flex-1 sm:w-60 sm:flex-none"><Segmented label="Summary period" value={period} onChange={changePeriod} options={[{ value: 'all', label: 'All time' }, { value: 'year', label: 'Year' }, { value: 'month', label: 'Month' }]} /></div>
         {summary?.ratesAsOf && (
           <span
             tabIndex={0}
@@ -183,20 +195,30 @@ export function DashboardPage() {
   const yearWhen = summary.year === thisYear ? `${summary.year} to date` : `in ${summary.year}`;
   // A month with no activity is not a baseline: compare with nothing rather than "₱0 in Oct".
   const previous = prior && (Number(prior.income) !== 0 || Number(prior.expense) !== 0) ? prior : undefined;
-  const isMonth = period === 'month';
-  const income = isMonth ? summary.incomeThisMonth : summary.yearToDate.income;
-  const expense = isMonth ? summary.expenseThisMonth : summary.yearToDate.expense;
-  const net = isMonth ? summary.netThisMonth : summary.yearToDate.net;
+  // All-time figures arrive with the summary that asked for them; until then the
+  // (dimmed) month figures already loaded stay up.
+  const allTime = period === 'all' ? summary.allTime : null;
+  const isMonth = period === 'month' || (period === 'all' && !allTime);
+  const { income, expense, net } = allTime ?? (isMonth
+    ? { income: summary.incomeThisMonth, expense: summary.expenseThisMonth, net: summary.netThisMonth }
+    : summary.yearToDate);
   const rate = savingsRate(income, net);
-  const monthsSoFar = Math.max(1, months.length);
+  const monthsSoFar = Math.max(1, allTime ? allTime.months : months.length);
+  const when = allTime ? `all time, since ${monthYear(allTime.firstMonth)}` : isMonth ? monthWhen : yearWhen;
+  const currentKey = `${thisYear}-${String(thisMonth + 1).padStart(2, '0')}`;
+  const span = !allTime
+    ? `${months[0]?.label ?? 'Jan'} – ${months.at(-1)?.label ?? ''}`
+    : allTime.months === 1 ? monthYear(currentKey) : `${monthYear(allTime.firstMonth)} – ${monthYear(currentKey)}`;
   const avg = (total: string) => formatMoneyShort(String(Number(total) / monthsSoFar), currency);
   const scope = accountId ? accountName.get(accountId) ?? 'this account' : 'all accounts';
   const scopeTip = accountId ? '' : ' Transfers between your accounts are excluded.';
   // Accounts shared with you: a second "With shared" figure on each tile.
   const ws = accountId ? null : summary.withShared;
-  const wsIncome = ws ? (isMonth ? ws.incomeThisMonth : ws.yearToDate.income) : '0';
-  const wsExpense = ws ? (isMonth ? ws.expenseThisMonth : ws.yearToDate.expense) : '0';
-  const wsNet = ws ? (isMonth ? ws.netThisMonth : ws.yearToDate.net) : '0';
+  const wsFigures = !ws ? null
+    : allTime ? ws.allTime
+    : isMonth ? { income: ws.incomeThisMonth, expense: ws.expenseThisMonth, net: ws.netThisMonth }
+    : ws.yearToDate;
+  const { income: wsIncome, expense: wsExpense, net: wsNet } = wsFigures ?? { income: '0', expense: '0', net: '0' };
   const wsRate = ws ? savingsRate(wsIncome, wsNet) : null;
   const withShared = (value: string, exact?: string, down = false) => (ws ? { label: 'With shared', value, exact, down } : undefined);
   const byCurrency = !accountId && currencyBalances.length > 1 ? currencyBalances : [];
@@ -230,7 +252,7 @@ export function DashboardPage() {
             icon={KpiIcons.income}
             value={formatMoneyShort(income, currency)}
             exact={formatMoney(income, currency)}
-            tip={`Money in, ${isMonth ? monthWhen : yearWhen}.${scopeTip}`}
+            tip={`Money in, ${when}.${scopeTip}`}
             footer={isMonth ? (previous ? `${formatMoneyShort(previous.income, currency)} in ${previous.label}` : undefined) : `${avg(income)} / mo avg`}
             alt={withShared(formatMoneyShort(wsIncome, currency), formatMoney(wsIncome, currency))}
           />
@@ -240,7 +262,7 @@ export function DashboardPage() {
             icon={KpiIcons.expense}
             value={formatMoneyShort(expense, currency)}
             exact={formatMoney(expense, currency)}
-            tip={`Money out, ${isMonth ? monthWhen : yearWhen}.${scopeTip}`}
+            tip={`Money out, ${when}.${scopeTip}`}
             footer={isMonth ? (previous ? `${formatMoneyShort(previous.expense, currency)} in ${previous.label}` : undefined) : `${avg(expense)} / mo avg`}
             alt={withShared(formatMoneyShort(wsExpense, currency), formatMoney(wsExpense, currency))}
           />
@@ -262,7 +284,7 @@ export function DashboardPage() {
             tip="Net as a share of income."
             footer={isMonth
               ? (previous ? `${savingsRate(previous.income, previous.net) ?? '—'}${savingsRate(previous.income, previous.net) === null ? '' : '%'} in ${previous.label}` : undefined)
-              : `${months[0]?.label ?? 'Jan'} – ${months.at(-1)?.label ?? ''}`}
+              : span}
             alt={withShared(wsRate === null ? '—' : `${wsRate}%`)}
           />
         </section>
@@ -280,15 +302,17 @@ export function DashboardPage() {
           <div className="min-w-0 lg:col-span-5">
           <CategoryBreakdown
             key={period}
-            items={isMonth ? summary.categoryBreakdown : summary.yearToDateCategoryBreakdown}
+            items={allTime ? allTime.categoryBreakdown : isMonth ? summary.categoryBreakdown : summary.yearToDateCategoryBreakdown}
             names={categoryName}
             currency={currency}
-            periodLabel={isMonth ? shortMonth : String(year)}
-            linkFor={(id) => `/transactions?month=${monthKey}${isMonth ? '' : '&period=year'}${id ? `&category=${id}` : ''}${accountId ? `&account=${accountId}` : ''}`}
+            periodLabel={allTime ? 'All time' : isMonth ? shortMonth : String(year)}
+            linkFor={(id) => `/transactions?month=${monthKey}${allTime ? '&period=all' : isMonth ? '' : '&period=year'}${id ? `&category=${id}` : ''}${accountId ? `&account=${accountId}` : ''}`}
           />
           </div>
           <div className="min-w-0 lg:col-span-12">
-            <CashFlowChart months={months} currency={currency} accountId={accountId} year={year} />
+            {allTime
+              ? <CashFlowChart bars={allTime.trend} unit={allTime.trendUnit} meta={allTime.trendUnit === 'year' ? 'All time, by year' : 'All time'} currency={currency} accountId={accountId} />
+              : <CashFlowChart bars={months} unit="month" meta={String(summary.year)} currency={currency} accountId={accountId} />}
           </div>
           <div className="min-w-0 lg:col-span-7">
             <RecentActivity items={recent} categoryName={categoryName} accountName={accountName} />
@@ -300,6 +324,11 @@ export function DashboardPage() {
       </div>
     </div>
   );
+}
+
+/** "2026-06" -> "Jun 2026". */
+function monthYear(key: string): string {
+  return new Date(`${key}-01T00:00:00Z`).toLocaleDateString('en-AU', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
 /** Net as a whole-number share of income; null without income (never a fake 0%). */

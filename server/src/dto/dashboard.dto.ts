@@ -12,6 +12,29 @@ export interface DashboardMonthDTO {
   net: string;
 }
 
+/** Everything recorded up to the end of the current month. */
+export interface DashboardAllTimeDTO {
+  /** "YYYY-MM" of the earliest activity (the current month when there is none). */
+  firstMonth: string;
+  /** Months from `firstMonth` through the current one, at least 1. */
+  months: number;
+  income: string;
+  expense: string;
+  net: string;
+  categoryBreakdown: Array<{
+    categoryId: string | null;
+    type: 'INCOME' | 'EXPENSE';
+    amount: string;
+  }>;
+  /** What one trend entry covers: months for a short history, otherwise years. */
+  trendUnit: 'month' | 'year';
+  /**
+   * Oldest first, adding up to the totals above. Keys are "YYYY-MM" or "YYYY".
+   * A very long history folds its oldest years into the first entry ("To 2015").
+   */
+  trend: DashboardMonthDTO[];
+}
+
 export interface DashboardSummaryDTO {
   /** The year shown (the current year unless one was asked for). */
   year: number;
@@ -45,6 +68,8 @@ export interface DashboardSummaryDTO {
   }>;
   /** The shown year, January → December (or → the present month for the current year). */
   monthly: DashboardMonthDTO[];
+  /** All-time figures; null unless requested with `allTime`. */
+  allTime: DashboardAllTimeDTO | null;
   /**
    * The same headline figures including every account shared with the caller
    * (view only), converted into `currency`. Shared transfers move the balance
@@ -62,5 +87,7 @@ export interface DashboardWithSharedDTO {
   expenseThisMonth: string;
   netThisMonth: string;
   yearToDate: { income: string; expense: string; net: string };
+  /** Null unless requested with `allTime`. */
+  allTime: { income: string; expense: string; net: string } | null;
   ratesAsOf: string | null;
 }

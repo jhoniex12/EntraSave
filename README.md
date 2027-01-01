@@ -26,8 +26,8 @@ Project guidance:
 - Budgets page with near/over-budget alerts
 - Calendar of each day's activity, with the full detail of a day on click, and
   notes or monthly reminders on any day
-- Dashboard month/year summaries, budget watch, category breakdown,
-  current-year trend, recent activity, and account balances
+- Dashboard summaries for all time, a year or a month, budget watch, category
+  breakdown, cash-flow trend, recent activity, and account balances
 - Profile, currency, and theme preferences
 - Personal password vault, encrypted in the browser and unlocked with a 6-digit PIN
 - Responsive desktop and mobile navigation and dialogs

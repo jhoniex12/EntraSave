@@ -90,7 +90,7 @@ export const api = {
   transactions: {
     list: (input: { accountId?: string; categoryId?: string; pageSize?: number; cursor?: string } = {}) =>
       post<Page<TransactionDTO>>('/transactions/list', input),
-    month: (input: { year: number; month: number; categoryId?: string; accountId?: string; period?: 'month' | 'year'; cursor?: string }) =>
+    month: (input: { year: number; month: number; categoryId?: string; accountId?: string; period?: 'month' | 'year' | 'all'; cursor?: string }) =>
       post<MonthResponse>('/transactions/month', input),
     create: (input: {
       accountId: string;
@@ -167,8 +167,8 @@ export const api = {
   },
 
   dashboard: {
-    /** `year` defaults to the current one; `month` (0-based) to the latest month shown. */
-    summary: (input: { accountId?: string; year?: number; month?: number } = {}) =>
+    /** `year` defaults to the current one; `month` (0-based) to the latest month shown; `allTime` adds the all-time figures. */
+    summary: (input: { accountId?: string; year?: number; month?: number; allTime?: boolean } = {}) =>
       post<DashboardSummaryDTO>('/dashboard/summary', input),
   },
 

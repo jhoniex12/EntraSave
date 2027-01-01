@@ -11,6 +11,10 @@ import { Modal } from '@/components/modal';
 import { BudgetSummary } from '@/components/budget-summary';
 import { Link, useSearchParams } from 'react-router-dom';
 
+type Period = 'month' | 'year' | 'all';
+/** How a period reads in a sentence: "No transactions this year." */
+const PERIOD_TEXT: Record<Period, string> = { month: 'this month', year: 'this year', all: 'all time' };
+
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 export function TransactionsPage() {
@@ -30,7 +34,7 @@ export function TransactionsPage() {
   const [budgets, setBudgets] = useState<BudgetStatusDTO[]>([]);
   const [categoryId, setCategoryId] = useState(searchParams.get('category') ?? '');
   const [accountId, setAccountId] = useState(searchParams.get('account') ?? '');
-  const [period, setPeriod] = useState<'month' | 'year'>(searchParams.get('period') === 'year' ? 'year' : 'month');
+  const [period, setPeriod] = useState<Period>(parsePeriod(searchParams.get('period')));
   const [showBudgets, setShowBudgets] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -124,7 +128,7 @@ export function TransactionsPage() {
     next.set('month', `${year}-${String(month + 1).padStart(2, '0')}`);
     if (categoryId) next.set('category', categoryId);
     if (accountId) next.set('account', accountId);
-    if (period === 'year') next.set('period', 'year');
+    if (period !== 'month') next.set('period', period);
     setSearchParams(next, { replace: true });
   }, [year, month, categoryId, accountId, period, setSearchParams]);
 
@@ -210,17 +214,18 @@ export function TransactionsPage() {
         <div className="rounded-3xl border border-neutral-200/80 bg-white p-4 shadow-sm">
           <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end lg:gap-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-              <div className="grid grid-cols-2 gap-1 rounded-xl bg-neutral-100 p-1 sm:inline-grid sm:w-auto" role="group" aria-label="Summary period">
-                <button type="button" onClick={() => setPeriod('month')} aria-pressed={period === 'month'} className={`min-h-10 rounded-lg px-6 text-sm font-semibold transition ${period === 'month' ? 'bg-white text-emerald-700 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}>Month</button>
-                <button type="button" onClick={() => setPeriod('year')} aria-pressed={period === 'year'} className={`min-h-10 rounded-lg px-6 text-sm font-semibold transition ${period === 'year' ? 'bg-white text-emerald-700 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}>Year</button>
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-neutral-100 p-1 sm:inline-grid sm:w-auto" role="group" aria-label="Summary period">
+                <button type="button" onClick={() => setPeriod('month')} aria-pressed={period === 'month'} className={`min-h-10 rounded-lg px-4 sm:px-6 text-sm font-semibold transition ${period === 'month' ? 'bg-white text-emerald-700 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}>Month</button>
+                <button type="button" onClick={() => setPeriod('year')} aria-pressed={period === 'year'} className={`min-h-10 rounded-lg px-4 sm:px-6 text-sm font-semibold transition ${period === 'year' ? 'bg-white text-emerald-700 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}>Year</button>
+                <button type="button" onClick={() => setPeriod('all')} aria-pressed={period === 'all'} className={`min-h-10 rounded-lg px-4 sm:px-6 text-sm font-semibold transition ${period === 'all' ? 'bg-white text-emerald-700 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}>All</button>
               </div>
-              <div className="flex items-center gap-1 rounded-xl border border-neutral-200 p-1">
+              {period !== 'all' && <div className="flex items-center gap-1 rounded-xl border border-neutral-200 p-1">
                 <button type="button" onClick={() => shift(-1)} aria-label="Previous period" className="grid min-h-9 min-w-9 place-items-center rounded-lg text-neutral-500 transition hover:bg-emerald-50 hover:text-emerald-700"><ChevronLeftIcon /></button>
                 <span className="flex flex-1 items-center justify-center gap-2 px-1 text-sm font-semibold text-neutral-800 sm:min-w-[8.5rem] sm:flex-none"><CalendarIcon className="h-4 w-4 text-neutral-400" />{period === 'year' ? year : `${MONTHS[month]} ${year}`}</span>
                 {(period === 'year' ? year >= now.getFullYear() : year === now.getFullYear() && month === now.getMonth())
                   ? <span aria-hidden="true" className="grid min-h-9 min-w-9 place-items-center rounded-lg text-neutral-300"><ChevronRightIcon /></span>
                   : <button type="button" onClick={() => shift(1)} aria-label="Next period" className="grid min-h-9 min-w-9 place-items-center rounded-lg text-neutral-500 transition hover:bg-emerald-50 hover:text-emerald-700"><ChevronRightIcon /></button>}
-              </div>
+              </div>}
             </div>
             <div className="flex items-end gap-3 sm:flex-wrap lg:border-l lg:border-line lg:pl-4">
               <label className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none"><span className="text-[11px] font-medium text-neutral-500">Account</span><select value={accountId} onChange={(event) => setAccountId(event.target.value)} className="min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 sm:w-48"><option value="">All accounts</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
@@ -234,13 +239,13 @@ export function TransactionsPage() {
         {data && (
           <div className="rounded-3xl border border-neutral-200/80 bg-white p-2 shadow-sm sm:p-3">
             <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5">
-              {period === 'year' || accountId
-                ? <StatTile label="Starting balance" value={formatMoney(data.startingBalance, currency)} icon={<WalletIcon />} />
+              {period !== 'month' || accountId
+                ? <StatTile label={period === 'all' ? 'Opening balance' : 'Starting balance'} value={formatMoney(data.startingBalance, currency)} icon={<WalletIcon />} />
                 : <InlineStartingBalance year={year} month={month} data={data} currency={currency} onSaved={loadMonth} />}
               <StatTile label="Current balance" value={formatMoney(data.currentBalance, currency)} icon={<BankIcon />} />
               <StatTile label="Income" value={formatMoney(data.income, currency)} tone="emerald" icon={<ArrowUpIcon />} />
               <StatTile label="Expense" value={`-${formatMoney(data.expense, currency)}`} tone="rose" icon={<ArrowDownIcon />} />
-              <StatTile label={period === 'year' ? 'Net this year' : 'Net this month'} value={`${Number(data.net) >= 0 ? '+' : ''}${formatMoney(data.net, currency)}`} tone={Number(data.net) >= 0 ? 'emerald' : 'rose'} icon={<TrendIcon />} />
+              <StatTile label={`Net ${PERIOD_TEXT[period]}`} value={`${Number(data.net) >= 0 ? '+' : ''}${formatMoney(data.net, currency)}`} tone={Number(data.net) >= 0 ? 'emerald' : 'rose'} icon={<TrendIcon />} />
             </div>
             {data.ratesAsOf && <p className="px-2 pb-1 pt-2 text-[11px] text-neutral-400 sm:text-xs">Totals in {currency}. Other currencies are converted at estimated exchange rates from {formatRateDate(data.ratesAsOf)}.</p>}
             {period === 'month' && budgets.length > 0 && (
@@ -264,7 +269,7 @@ export function TransactionsPage() {
         {categoryId && data && (
           <div className="rounded-3xl border border-neutral-200/80 bg-white p-4 shadow-sm">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm font-medium text-neutral-700">{filteredCategory?.name ?? 'Category'} this {period}</span>
+              <span className="text-sm font-medium text-neutral-700">{filteredCategory?.name ?? 'Category'} {PERIOD_TEXT[period]}</span>
               <span className={`text-base font-semibold tabular-nums ${filteredKind === 'INCOME' ? 'text-emerald-600' : 'text-rose-500'}`}>{filteredKind === 'INCOME' ? '+' : '-'}{formatMoney(filteredTotal, currency)}</span>
             </div>
             {filteredBudget && period === 'month' && (
@@ -316,7 +321,7 @@ export function TransactionsPage() {
           {loading ? (
             <p className="p-8 text-center text-sm text-neutral-500">Loading…</p>
           ) : !data || data.items.length === 0 ? (
-            <p className="p-12 text-center text-sm text-neutral-500">No transactions this {period}.</p>
+            <p className="p-12 text-center text-sm text-neutral-500">{period === 'all' ? 'No transactions yet.' : `No transactions ${PERIOD_TEXT[period]}.`}</p>
           ) : visibleItems.length === 0 ? (
             <p className="p-12 text-center text-sm text-neutral-500">No transactions match “{search.trim()}”.</p>
           ) : (
@@ -333,6 +338,7 @@ export function TransactionsPage() {
                       category={t.categoryId ? categoryById.get(t.categoryId) : undefined}
                       accountLabel={accountName.get(t.accountId) ?? 'Account'}
                       counterName={transferCounterName.get(t.id)}
+                      showYear={period === 'all'}
                       onEdit={() => openEditor(t)}
                       onDelete={() => openEditor(t, true)}
                     />
@@ -522,7 +528,7 @@ function CategoryPill({ id, color, name }: { id: string; color: string | null; n
 
 /** One transaction: a compact stacked card on mobile, an aligned table row on
  *  desktop. Both share the same grid template as the list header. */
-function TransactionRow({ t, category, accountLabel, counterName, onEdit, onDelete }: { t: TransactionDTO; category?: CategoryDTO; accountLabel: string; counterName?: string; onEdit: () => void; onDelete: () => void }) {
+function TransactionRow({ t, category, accountLabel, counterName, showYear, onEdit, onDelete }: { t: TransactionDTO; category?: CategoryDTO; accountLabel: string; counterName?: string; showYear: boolean; onEdit: () => void; onDelete: () => void }) {
   const isTransferLeg = t.type === 'TRANSFER_OUT' || t.type === 'TRANSFER_IN';
   const isOutflow = t.type === 'EXPENSE' || t.type === 'TRANSFER_OUT';
   const label = isTransferLeg
@@ -544,6 +550,7 @@ function TransactionRow({ t, category, accountLabel, counterName, onEdit, onDele
     <div className="flex flex-col items-center">
       <span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400">{mon}</span>
       <span className="text-lg font-semibold leading-none text-neutral-700">{day}</span>
+      {showYear && <span className="mt-0.5 text-[10px] text-neutral-400">{d.getUTCFullYear()}</span>}
     </div>
   );
 
@@ -627,6 +634,10 @@ const SwapIcon = (p: { className?: string }) => <Svg {...p}><path d="m7 4-4 4 4 
 const SortDescIcon = (p: { className?: string }) => <Svg {...p}><path d="M4 6h10M4 12h7M4 18h4" /><path d="M18 8v10m0 0 3-3m-3 3-3-3" /></Svg>;
 const SortAscIcon = (p: { className?: string }) => <Svg {...p}><path d="M4 6h4M4 12h7M4 18h10" /><path d="M18 18V8m0 0 3 3m-3-3-3 3" /></Svg>;
 const DotsIcon = (p: { className?: string }) => <svg viewBox="0 0 24 24" fill="currentColor" className={p.className ?? 'h-4 w-4'} aria-hidden="true"><circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" /></svg>;
+
+function parsePeriod(value: string | null): Period {
+  return value === 'year' || value === 'all' ? value : 'month';
+}
 
 function parseMonth(value: string | null, fallback: Date): { year: number; month: number } {
   const match = /^(\d{4})-(\d{2})$/.exec(value ?? '');
