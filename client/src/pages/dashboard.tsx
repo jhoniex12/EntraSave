@@ -192,6 +192,13 @@ export function DashboardPage() {
   const avg = (total: string) => formatMoneyShort(String(Number(total) / monthsSoFar), currency);
   const scope = accountId ? accountName.get(accountId) ?? 'this account' : 'all accounts';
   const scopeTip = accountId ? '' : ' Transfers between your accounts are excluded.';
+  // Accounts shared with you: a second "With shared" figure on each tile.
+  const ws = accountId ? null : summary.withShared;
+  const wsIncome = ws ? (isMonth ? ws.incomeThisMonth : ws.yearToDate.income) : '0';
+  const wsExpense = ws ? (isMonth ? ws.expenseThisMonth : ws.yearToDate.expense) : '0';
+  const wsNet = ws ? (isMonth ? ws.netThisMonth : ws.yearToDate.net) : '0';
+  const wsRate = ws ? savingsRate(wsIncome, wsNet) : null;
+  const withShared = (value: string, exact?: string, down = false) => (ws ? { label: 'With shared', value, exact, down } : undefined);
   const byCurrency = !accountId && currencyBalances.length > 1 ? currencyBalances : [];
   const byCurrencyTip = byCurrency.length > 0
     ? ` Held in each currency: ${byCurrency.map((row) => formatMoney(row.amount, row.currency)).join(', ')}.`
@@ -215,6 +222,7 @@ export function DashboardPage() {
             tip={`Current balance of ${scope}${summary.ratesAsOf ? ', converted at estimated rates' : ''}.${byCurrencyTip}`}
             footer={accountId ? (accountName.get(accountId) ?? 'This account') : `${summary.accountCount} account${summary.accountCount === 1 ? '' : 's'}`}
             breakdown={byCurrency.map((row) => ({ key: row.currency, label: row.currency, value: formatMoneyShort(row.amount, row.currency) }))}
+            alt={ws ? withShared(formatMoneyShort(ws.totalBalance, currency), `${formatMoney(ws.totalBalance, currency)} including ${ws.accountCount} shared account${ws.accountCount === 1 ? '' : 's'}`) : undefined}
           />
           <KpiTile
             label="Income"
@@ -224,6 +232,7 @@ export function DashboardPage() {
             exact={formatMoney(income, currency)}
             tip={`Money in, ${isMonth ? monthWhen : yearWhen}.${scopeTip}`}
             footer={isMonth ? (previous ? `${formatMoneyShort(previous.income, currency)} in ${previous.label}` : undefined) : `${avg(income)} / mo avg`}
+            alt={withShared(formatMoneyShort(wsIncome, currency), formatMoney(wsIncome, currency))}
           />
           <KpiTile
             label="Expenses"
@@ -233,6 +242,7 @@ export function DashboardPage() {
             exact={formatMoney(expense, currency)}
             tip={`Money out, ${isMonth ? monthWhen : yearWhen}.${scopeTip}`}
             footer={isMonth ? (previous ? `${formatMoneyShort(previous.expense, currency)} in ${previous.label}` : undefined) : `${avg(expense)} / mo avg`}
+            alt={withShared(formatMoneyShort(wsExpense, currency), formatMoney(wsExpense, currency))}
           />
           <KpiTile
             label="Net income"
@@ -242,6 +252,7 @@ export function DashboardPage() {
             exact={formatSignedMoney(net, currency, false)}
             tip="Income minus expenses."
             footer={isMonth ? (previous ? `${formatSignedMoney(previous.net, currency)} in ${previous.label}` : undefined) : `${formatSignedMoney(String(Number(net) / monthsSoFar), currency)} / mo avg`}
+            alt={withShared(formatSignedMoney(wsNet, currency), formatSignedMoney(wsNet, currency, false), Number(wsNet) < 0)}
           />
           <KpiTile
             label="Savings rate"
@@ -252,6 +263,7 @@ export function DashboardPage() {
             footer={isMonth
               ? (previous ? `${savingsRate(previous.income, previous.net) ?? '—'}${savingsRate(previous.income, previous.net) === null ? '' : '%'} in ${previous.label}` : undefined)
               : `${months[0]?.label ?? 'Jan'} – ${months.at(-1)?.label ?? ''}`}
+            alt={withShared(wsRate === null ? '—' : `${wsRate}%`)}
           />
         </section>
 

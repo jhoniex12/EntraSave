@@ -9,6 +9,7 @@ const prisma = new PrismaClient();
 const PERMISSIONS = [
   'accounts.read',
   'accounts.write',
+  'accounts.share',
   'transactions.read',
   'transactions.write',
   'categories.read',
@@ -35,6 +36,7 @@ const ROLES: Record<string, { name: string; permissions: string[] }> = {
     permissions: [
       'accounts.read',
       'accounts.write',
+      'accounts.share',
       'transactions.read',
       'transactions.write',
       'categories.read',

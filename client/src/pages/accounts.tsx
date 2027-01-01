@@ -2,7 +2,9 @@ import { PageHeader, primaryAction } from '@/components/ui';
 import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { api } from '@/lib/endpoints';
 import { ApiError } from '@/lib/api';
-import type { AccountBalancesDTO, AccountSummaryDTO } from '@/lib/types';
+import type { AccountBalancesDTO, AccountSummaryDTO, SharedAccountDTO } from '@/lib/types';
+import { Link } from 'react-router-dom';
+import { ShareDialog } from '@/components/share-dialog';
 import { ACCOUNT_TYPES } from '@/lib/types';
 import { accountTypeLabel, formatMoney, formatRate, formatRateDate, SUPPORTED_CURRENCIES } from '@/lib/format';
 import { Modal } from '@/components/modal';
@@ -12,12 +14,15 @@ type Dialog =
   | { kind: 'create' }
   | { kind: 'edit'; account: AccountSummaryDTO }
   | { kind: 'delete'; account: AccountSummaryDTO }
+  | { kind: 'share'; account: AccountSummaryDTO }
   | null;
 
 export function AccountsPage() {
   const { user } = useAuth();
   const [accounts, setAccounts] = useState<AccountSummaryDTO[]>([]);
   const [currencyBalances, setCurrencyBalances] = useState<AccountBalancesDTO['balances']>([]);
+  const [shared, setShared] = useState<SharedAccountDTO[]>([]);
+  const [viewerCounts, setViewerCounts] = useState<Map<string, number>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -32,13 +37,18 @@ export function AccountsPage() {
   async function load() {
     setError(null);
     try {
-      // The per-currency totals are best effort: the list still loads without them.
-      const [nextAccounts, nextBalances] = await Promise.all([
+      // Per-currency totals and sharing details are best effort: the list still
+      // loads without them.
+      const [nextAccounts, nextBalances, nextShared, nextCounts] = await Promise.all([
         api.accounts.summary(true),
         api.accounts.balances().catch(() => null),
+        api.shares.accounts().catch(() => []),
+        api.shares.counts().catch(() => []),
       ]);
       setAccounts(nextAccounts);
       setCurrencyBalances(nextBalances?.balances ?? []);
+      setShared(nextShared);
+      setViewerCounts(new Map(nextCounts.map((row) => [row.accountId, row.viewerCount])));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to load accounts.');
     } finally {
@@ -124,6 +134,8 @@ export function AccountsPage() {
         </div>
       {loading ? (
         <p className="text-sm text-neutral-500">Loading…</p>
+      ) : accounts.length === 0 && shared.length > 0 ? (
+        <p className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">You don’t have accounts of your own yet. Use “Add account” to create one.</p>
       ) : accounts.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-neutral-300 bg-white px-6 py-12 text-center"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-xl text-emerald-600">$</div><p className="mt-4 font-medium text-neutral-800">No accounts yet</p><p className="mt-1 text-sm text-neutral-500">Use the “Add account” button above to create your first one.</p></div>
       ) : (
@@ -138,7 +150,7 @@ export function AccountsPage() {
               ref={(el) => { rowRefs.current[a.id] = el; }}
               className={draggingId === a.id ? 'relative z-10 opacity-70' : ''}
             >
-              <AccountCard account={a} baseCurrency={user?.baseCurrency ?? 'AUD'} onEdit={() => setDialog({ kind: 'edit', account: a })} gripProps={gripProps(a.id)} dragging={draggingId === a.id} />
+              <AccountCard account={a} baseCurrency={user?.baseCurrency ?? 'AUD'} viewerCount={viewerCounts.get(a.id) ?? 0} onEdit={() => setDialog({ kind: 'edit', account: a })} onShare={() => setDialog({ kind: 'share', account: a })} gripProps={gripProps(a.id)} dragging={draggingId === a.id} />
             </li>
           ))}
         </ul>
@@ -146,11 +158,16 @@ export function AccountsPage() {
       )}
       </section>
 
+      {!loading && shared.length > 0 && <SharedWithYou accounts={shared} baseCurrency={user?.baseCurrency ?? 'AUD'} />}
+
       {dialog?.kind === 'create' && (
         <AccountForm title="New account" defaultCurrency={user?.baseCurrency ?? 'AUD'} isFirstAccount={accounts.length === 0} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void load(); }} />
       )}
       {dialog?.kind === 'edit' && (
         <AccountForm title="Edit account" account={dialog.account} onDelete={() => setDialog({ kind: 'delete', account: dialog.account })} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void load(); }} />
+      )}
+      {dialog?.kind === 'share' && (
+        <ShareDialog accountId={dialog.account.id} accountName={dialog.account.name} onClose={() => setDialog(null)} onChanged={() => void load()} />
       )}
       {dialog?.kind === 'delete' && (
         <DeleteAccount account={dialog.account} onClose={() => setDialog(null)} onDeleted={() => { setDialog(null); void load(); }} />
@@ -265,7 +282,7 @@ function AccountForm({ title, account, defaultCurrency = 'AUD', isFirstAccount =
   );
 }
 
-function AccountCard({ account: a, baseCurrency, onEdit, gripProps, dragging }: { account: AccountSummaryDTO; baseCurrency: string; onEdit: () => void; gripProps: ComponentPropsWithoutRef<'button'>; dragging: boolean }) {
+function AccountCard({ account: a, baseCurrency, viewerCount, onEdit, onShare, gripProps, dragging }: { account: AccountSummaryDTO; baseCurrency: string; viewerCount: number; onEdit: () => void; onShare: () => void; gripProps: ComponentPropsWithoutRef<'button'>; dragging: boolean }) {
   const [expanded, setExpanded] = useState(false);
   return (
     <div className={`overflow-hidden rounded-2xl border bg-white shadow-sm transition ${dragging ? 'border-emerald-300 shadow-lg' : 'border-neutral-200/80 hover:border-emerald-200 hover:shadow-md'}`}>
@@ -275,7 +292,7 @@ function AccountCard({ account: a, baseCurrency, onEdit, gripProps, dragging }: 
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-xs font-bold text-emerald-700">{accountInitials(a.name)}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate font-semibold text-neutral-800">{a.name}</span>
-            <span className="mt-0.5 block truncate text-xs text-neutral-400">{accountTypeLabel(a.type)}{a.isArchived ? ' · Archived' : ''}</span>
+            <span className="mt-0.5 block truncate text-xs text-neutral-400">{accountTypeLabel(a.type)}{a.isArchived ? ' · Archived' : ''}{viewerCount > 0 ? ` · Shared with ${viewerCount}` : ''}</span>
           </span>
           <span className="shrink-0 whitespace-nowrap text-right">
             <span className="block text-sm font-semibold tabular-nums text-neutral-900">{formatMoney(a.currentBalance, a.currency)}</span>
@@ -298,11 +315,42 @@ function AccountCard({ account: a, baseCurrency, onEdit, gripProps, dragging }: 
           </div>
           <div className="mt-3 flex items-center justify-between gap-3">
             <span className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${a.isArchived ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{a.isArchived ? 'Archived' : 'Active'}</span>
-            <button onClick={onEdit} className="min-h-11 touch-manipulation rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-100">✎ Edit account</button>
+            <span className="flex gap-1">
+              {!a.isArchived && <button onClick={onShare} className="min-h-11 touch-manipulation rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-100">Share{viewerCount > 0 ? ` (${viewerCount})` : ''}</button>}
+              <button onClick={onEdit} className="min-h-11 touch-manipulation rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-100">✎ Edit account</button>
+            </span>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+/** Accounts other people share with you (view only); each opens its read-only page. */
+function SharedWithYou({ accounts, baseCurrency }: { accounts: SharedAccountDTO[]; baseCurrency: string }) {
+  return (
+    <section aria-labelledby="shared-with-you">
+      <h2 id="shared-with-you" className="text-lg font-semibold tracking-tight text-ink">Shared with you</h2>
+      <p className="mt-1 text-sm text-muted">View only. These belong to someone else and count only in your dashboard’s “with shared” figures.</p>
+      <ul className="mt-4 space-y-3">
+        {accounts.map((a) => (
+          <li key={a.shareId}>
+            <Link to={`/shared/${a.shareId}`} className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-line bg-card px-4 py-3.5 shadow-panel hover:border-money/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-money/40">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-soft text-xs font-bold text-ink-2">{accountInitials(a.name)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold text-ink">{a.name}</span>
+                <span className="mt-0.5 block truncate text-xs text-muted">Shared by {a.owner.name} · View only</span>
+              </span>
+              <span className="shrink-0 whitespace-nowrap text-right">
+                <span className={`block text-sm font-semibold tnum ${a.currentBalance.startsWith('-') ? 'text-down' : 'text-ink'}`}>{formatMoney(a.currentBalance, a.currency)}</span>
+                {a.baseCurrencyBalance !== null && <span className="block text-[10px] text-muted" title="Estimated at the latest exchange rate">≈ {formatMoney(a.baseCurrencyBalance, baseCurrency)}</span>}
+              </span>
+              <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

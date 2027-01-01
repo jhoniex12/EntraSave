@@ -60,7 +60,11 @@ decisions to `authService`.
 1. Import Prisma only in `repositories/*.prisma.ts`,
    `config/prisma.ts`, `repositories/rbac.repository.ts`,
    `services/audit.service.ts`, and `prisma/seed.ts`.
-2. Scope every user-owned database operation by `userId` in the query.
+2. Scope every user-owned database operation by `userId` in the query. The one
+   reviewed exception is read-only account sharing: viewer reads are scoped by
+   the viewer's `userId` through an `AccountShare` row (see
+   `repositories/share.prisma.ts` and SECURITY.md). Never add a write path to
+   a shared account.
 3. Store money as `Decimal(19,4)`; transport money as strings. Never use
    floating-point arithmetic for persisted money.
 4. Parse every request body with Zod before it reaches a service.
@@ -91,6 +95,10 @@ decisions to `authService`.
   (Frankfurter/ECB rates, cached server-side).
 - Balance held in each currency (unconverted), shown on the dashboard's total
   balance and the Accounts page when more than one currency is held.
+- Read-only account sharing: an owner shares one account with other users via
+  single-use invite links (`/share#token`, up to 10 people per account);
+  viewers see it on Accounts and a read-only page (`/shared/:shareId`), and
+  their dashboard adds "With shared" figures. Viewers can never write.
 - Income and expense transactions, and transfers (including cross-currency).
 - Monthly starting-balance overrides.
 - Transaction editing, deletion, category filtering, and monthly navigation.

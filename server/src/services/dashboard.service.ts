@@ -6,7 +6,8 @@ import type {
   DashboardTypeTotal,
   MonthRange,
 } from '@/repositories/dashboard.repository';
-import type { DashboardMonthDTO, DashboardSummaryDTO } from '@/dto/dashboard.dto';
+import type { DashboardMonthDTO, DashboardSummaryDTO, DashboardWithSharedDTO } from '@/dto/dashboard.dto';
+import { shareService, type SharedDashboardTotals } from '@/services/share.service';
 import { fxService } from '@/services/fx.service';
 import { mergeCategoryTotals, transactionService } from '@/services/transaction.service';
 import { ValidationError } from '@/utils/app-error';
@@ -52,10 +53,13 @@ export class DashboardService {
     // also proves the caller owns that account and picks the display currency.
     // The shown month uses the same month summary as the Transactions page, so
     // both agree; today's summary also supplies the current balance.
-    const [overview, todaySummary, focusSummary] = await Promise.all([
+    const [overview, todaySummary, focusSummary, shared] = await Promise.all([
       this.repo.overview(ctx.userId, ranges, yearToDate, focus, accountId),
       transactionService.getMonthSummary(ctx, thisYear, thisMonth, accountId),
       showsToday ? Promise.resolve(null) : transactionService.getMonthSummary(ctx, year, month, accountId),
+      // Accounts shared with the caller join only the all-accounts view. The
+      // own summary is in the base currency there, so convert into it.
+      accountId ? Promise.resolve(null) : shareService.dashboardTotals(ctx, ctx.baseCurrency, ranges),
     ]);
     const shownSummary = focusSummary ?? todaySummary;
 
@@ -115,8 +119,35 @@ export class DashboardService {
       categoryBreakdown,
       yearToDateCategoryBreakdown,
       monthly,
+      withShared: shared && shared.converter.target === todaySummary.currency
+        ? combineWithShared(todaySummary.currentBalance, monthly, month, shared)
+        : null,
     };
   }
+}
+
+/** The caller's own headline figures plus the shared accounts' (both already in one currency). */
+function combineWithShared(
+  ownBalance: string,
+  monthly: DashboardMonthDTO[],
+  month: number,
+  shared: SharedDashboardTotals,
+): DashboardWithSharedDTO {
+  const income = monthly.map((m, i) => toUnits(m.income) + (shared.months[i]?.income ?? 0n));
+  const expense = monthly.map((m, i) => toUnits(m.expense) + (shared.months[i]?.expense ?? 0n));
+  const monthIncome = income[month] ?? 0n;
+  const monthExpense = expense[month] ?? 0n;
+  const ytdIncome = income.reduce((total, units) => total + units, 0n);
+  const ytdExpense = expense.reduce((total, units) => total + units, 0n);
+  return {
+    accountCount: shared.accountCount,
+    totalBalance: fromUnits(toUnits(ownBalance) + shared.balance),
+    incomeThisMonth: fromUnits(monthIncome),
+    expenseThisMonth: fromUnits(monthExpense),
+    netThisMonth: fromUnits(monthIncome - monthExpense),
+    yearToDate: { income: fromUnits(ytdIncome), expense: fromUnits(ytdExpense), net: fromUnits(ytdIncome - ytdExpense) },
+    ratesAsOf: shared.converter.ratesAsOf,
+  };
 }
 
 /** January → `lastMonth` (0-based) of `year`, as UTC month windows. */

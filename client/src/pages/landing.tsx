@@ -43,7 +43,8 @@ export const LANDING_FAQ = [
   ['Can I use EntraSave on my phone?', 'Yes. The EntraSave iPhone app is in public beta through Apple’s TestFlight app, and you can also sign in from any phone’s browser. The same account works on your phone and your computer.'],
   ['How do currency conversions work?', 'Each account keeps its own currency. Choose a base currency in Settings and EntraSave estimates totals across accounts using European Central Bank reference rates. Individual transactions stay in their original currency.'],
   ['What happens when I reach a budget limit?', 'EntraSave highlights categories that are close to or over their monthly limits. You can open a category to review the transactions behind the total.'],
-  ['Who can see my financial data?', 'Only you. Your records are private to your account, stored on servers in Singapore and never sold. EntraSave shows no ads and uses no analytics or advertising cookies.'],
+  ['Who can see my financial data?', 'Only you, unless you choose to share an account. Your records are private to your account, stored on servers in Singapore and never sold. EntraSave shows no ads and uses no analytics or advertising cookies.'],
+  ['Can I share an account with someone?', 'Yes, view only. Create an invite link for one account and send it to another EntraSave user. Once they accept, they can see that account’s balance and transactions but can’t change anything, and they see none of your other accounts. You can remove them at any time, and they can leave.'],
   ['What is the password vault?', 'A private place to keep website logins. Entries are encrypted in your browser before they are saved and unlock with a 6-digit PIN. Repeated wrong PINs lock the vault for a while.'],
 ] as const;
 

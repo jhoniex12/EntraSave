@@ -231,6 +231,9 @@ class PrismaAccountRepository implements AccountRepository {
         where: { accountId: id, userId, deletedAt: null },
         data: { deletedAt },
       });
+      // A deleted account is no longer visible to anyone it was shared with.
+      await tx.accountShare.deleteMany({ where: { accountId: id, ownerId: userId } });
+      await tx.accountShareInvite.deleteMany({ where: { accountId: id, ownerId: userId } });
       if (transferIds.length > 0) {
         await tx.transaction.updateMany({
           where: { userId, transferId: { in: transferIds }, deletedAt: null },

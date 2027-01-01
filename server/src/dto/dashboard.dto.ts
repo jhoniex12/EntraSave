@@ -45,4 +45,22 @@ export interface DashboardSummaryDTO {
   }>;
   /** The shown year, January → December (or → the present month for the current year). */
   monthly: DashboardMonthDTO[];
+  /**
+   * The same headline figures including every account shared with the caller
+   * (view only), converted into `currency`. Shared transfers move the balance
+   * but are not income or expense. Null when nothing is shared with the caller,
+   * when the summary is scoped to one account, or when rates are unavailable.
+   */
+  withShared: DashboardWithSharedDTO | null;
+}
+
+export interface DashboardWithSharedDTO {
+  /** Shared accounts included. */
+  accountCount: number;
+  totalBalance: string;
+  incomeThisMonth: string;
+  expenseThisMonth: string;
+  netThisMonth: string;
+  yearToDate: { income: string; expense: string; net: string };
+  ratesAsOf: string | null;
 }

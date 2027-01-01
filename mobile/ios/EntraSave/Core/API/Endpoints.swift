@@ -76,6 +76,42 @@ extension APIClient {
 
     func categories() async throws -> [Category] { try await post("/categories/list") }
 
+    // MARK: Account sharing (read-only)
+
+    func shareAccess(accountId: String) async throws -> ShareAccess {
+        struct Body: Encodable { let accountId: String }
+        return try await post("/shares/access", Body(accountId: accountId))
+    }
+
+    func shareCounts() async throws -> [ShareCount] { try await post("/shares/counts") }
+
+    func createShareInvite(accountId: String) async throws -> CreatedShareInvite {
+        struct Body: Encodable { let accountId: String }
+        return try await post("/shares/invite", Body(accountId: accountId))
+    }
+
+    func cancelShareInvite(id: String) async throws {
+        struct Body: Encodable { let inviteId: String }
+        let _: Ignored = try await post("/shares/cancel-invite", Body(inviteId: id))
+    }
+
+    func removeShareViewer(shareId: String) async throws {
+        struct Body: Encodable { let shareId: String }
+        let _: Ignored = try await post("/shares/remove", Body(shareId: shareId))
+    }
+
+    func sharedAccounts() async throws -> [SharedAccount] { try await post("/shares/accounts") }
+
+    func sharedMonth(shareId: String, year: Int, month: Int) async throws -> SharedAccountMonth {
+        struct Body: Encodable { let shareId: String; let year: Int; let month: Int }
+        return try await post("/shares/month", Body(shareId: shareId, year: year, month: month))
+    }
+
+    func leaveShare(shareId: String) async throws {
+        struct Body: Encodable { let shareId: String }
+        let _: Ignored = try await post("/shares/leave", Body(shareId: shareId))
+    }
+
     // MARK: Transactions
 
     /// One page of a month (0-based `month`); follow `nextCursor` for more.

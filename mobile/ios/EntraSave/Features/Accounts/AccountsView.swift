@@ -8,6 +8,9 @@ struct AccountsView: View {
     @State private var loaded = false
     @State private var error: String?
     @State private var adding = false
+    @State private var shared: [SharedAccount] = []
+    @State private var viewerCounts: [String: Int] = [:]
+    @State private var sharing: AccountSummary?
 
     var body: some View {
         NavigationStack {
@@ -19,13 +22,42 @@ struct AccountsView: View {
                     MessageView(title: "No accounts yet", message: "Add your cash, savings or other accounts to start tracking.", systemImage: "creditcard")
                         .listRowBackground(Color.clear)
                 }
-                ForEach(accounts) { account in
-                    NavigationLink {
-                        ActivityScreen(fixedAccountId: account.id)
-                    } label: {
-                        AccountRow(account: account, baseCurrency: session.user?.baseCurrency ?? account.currency)
+                Section {
+                    ForEach(accounts) { account in
+                        NavigationLink {
+                            ActivityScreen(fixedAccountId: account.id)
+                        } label: {
+                            AccountRow(account: account, baseCurrency: session.user?.baseCurrency ?? account.currency, viewerCount: viewerCounts[account.id] ?? 0)
+                        }
+                        .swipeActions(edge: .trailing) {
+                            Button { sharing = account } label: { Label("Share", systemImage: "person.badge.plus") }
+                                .tint(Color.esForest)
+                        }
+                        .contextMenu {
+                            Button { sharing = account } label: { Label("Share…", systemImage: "person.badge.plus") }
+                        }
+                        .listRowBackground(Color.esCard)
                     }
-                    .listRowBackground(Color.esCard)
+                } footer: {
+                    if !accounts.isEmpty {
+                        Text("Swipe left on an account, or touch and hold it, to share it (view only).")
+                    }
+                }
+                if !shared.isEmpty {
+                    Section {
+                        ForEach(shared) { account in
+                            NavigationLink {
+                                SharedAccountScreen(share: account)
+                            } label: {
+                                SharedAccountRow(account: account, baseCurrency: session.user?.baseCurrency ?? account.currency)
+                            }
+                            .listRowBackground(Color.esCard)
+                        }
+                    } header: {
+                        Text("Shared with you")
+                    } footer: {
+                        Text("View only. These belong to someone else and count only in your Home “with shared” figures.")
+                    }
                 }
             }
             .listStyle(.insetGrouped)
@@ -42,6 +74,7 @@ struct AccountsView: View {
             .refreshable { await load() }
             .task(id: data.revision) { await load() }
             .sheet(isPresented: $adding) { AccountFormView() }
+            .sheet(item: $sharing) { account in ShareAccountSheet(accountId: account.id, accountName: account.name) }
         }
     }
 
@@ -49,6 +82,11 @@ struct AccountsView: View {
         do {
             accounts = try await data.api.accountSummaries()
             error = nil
+            // Sharing details are best effort: the list still shows without them.
+            async let sharedList = try? data.api.sharedAccounts()
+            async let counts = try? data.api.shareCounts()
+            shared = await sharedList ?? []
+            viewerCounts = Dictionary(uniqueKeysWithValues: (await counts ?? []).map { ($0.accountId, $0.viewerCount) })
         } catch is CancellationError {
             return
         } catch {
@@ -61,6 +99,7 @@ struct AccountsView: View {
 private struct AccountRow: View {
     let account: AccountSummary
     let baseCurrency: String
+    let viewerCount: Int
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -71,7 +110,7 @@ private struct AccountRow: View {
                     .font(.headline).monospacedDigit().foregroundStyle(Color.esInk)
             }
             HStack {
-                Text("\(AccountType.label(for: account.type)) · \(account.currency)").font(.caption).foregroundStyle(Color.esMuted)
+                Text("\(AccountType.label(for: account.type)) · \(account.currency)\(viewerCount > 0 ? " · Shared with \(viewerCount)" : "")").font(.caption).foregroundStyle(Color.esMuted)
                 Spacer()
                 if let estimate = account.baseCurrencyBalance {
                     Text("≈ \(Money.format(estimate, baseCurrency))").font(.caption).foregroundStyle(Color.esMuted)
@@ -80,6 +119,31 @@ private struct AccountRow: View {
             Text("This month \(Money.format(account.netThisMonth, account.currency, signed: true))")
                 .font(.caption)
                 .foregroundStyle(Money.decimal(account.netThisMonth) < 0 ? Color.esDown : Color.esMoney)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct SharedAccountRow: View {
+    let account: SharedAccount
+    let baseCurrency: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(account.name).font(.headline).foregroundStyle(Color.esInk)
+                Spacer()
+                Text(Money.format(account.currentBalance, account.currency))
+                    .font(.headline).monospacedDigit().foregroundStyle(Color.esInk)
+            }
+            HStack {
+                Text("Shared by \(account.owner.name) · View only").font(.caption).foregroundStyle(Color.esMuted).lineLimit(1)
+                Spacer()
+                if let estimate = account.baseCurrencyBalance {
+                    Text("≈ \(Money.format(estimate, baseCurrency))").font(.caption).foregroundStyle(Color.esMuted)
+                }
+            }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)

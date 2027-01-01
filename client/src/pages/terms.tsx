@@ -52,6 +52,12 @@ export function TermsPage() {
           entries, and currency conversions are estimates based on published reference rates. They are not suitable for
           tax, accounting or legal purposes without your own checks. Keep your own copies of records that matter to you.
         </p>
+        <p>
+          You can share an account, view only, with other EntraSave users you invite. Share only with people you trust,
+          and only accounts you are entitled to share. Anyone who sees a shared account may remember or copy what they
+          see, so removing them stops future access but cannot undo what they have already seen. Information in an
+          account someone shares with you belongs to them: use it only for the purpose they shared it for.
+        </p>
       </LegalSection>
 
       <LegalSection title="6. Password vault">

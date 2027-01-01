@@ -19,6 +19,8 @@ import { PrivacyPage } from '@/pages/privacy';
 import { TermsPage } from '@/pages/terms';
 import { CookiesPage } from '@/pages/cookies';
 import { DataDeletionPage } from '@/pages/data-deletion';
+import { ShareInvitePage } from '@/pages/share-invite';
+import { SharedAccountPage } from '@/pages/shared-account';
 
 /**
  * Route table. Public routes are reachable signed-out; everything under
@@ -41,10 +43,13 @@ export function App() {
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/cookies" element={<CookiesPage />} />
       <Route path="/data-deletion" element={<DataDeletionPage />} />
+      {/* Invite links (/share#token): handles its own sign-in redirect so the token survives it. */}
+      <Route path="/share" element={<ShareInvitePage />} />
 
       <Route element={<AppLayout />}>
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/accounts" element={<AccountsPage />} />
+        <Route path="/shared/:shareId" element={<SharedAccountPage />} />
         <Route path="/transactions" element={<TransactionsPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/budgets" element={<BudgetsPage />} />

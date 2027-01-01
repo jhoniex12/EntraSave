@@ -124,6 +124,94 @@ struct DashboardSummary: Decodable {
     let expenseThisMonth: String
     let netThisMonth: String
     let monthly: [DashboardMonth]
+    /// The same figures including accounts shared with the user (nil when none, or on older servers).
+    let withShared: DashboardWithShared?
+}
+
+struct DashboardWithShared: Decodable {
+    let accountCount: Int
+    let totalBalance: String
+    let incomeThisMonth: String
+    let expenseThisMonth: String
+    let netThisMonth: String
+}
+
+// MARK: Account sharing (read-only)
+
+struct SharePerson: Decodable, Hashable {
+    /// Display name, or the email when no name is set.
+    let name: String
+    let email: String
+}
+
+struct ShareViewer: Decodable, Identifiable, Hashable {
+    let shareId: String
+    let viewer: SharePerson
+    let sharedAt: String
+    var id: String { shareId }
+}
+
+struct ShareInvite: Decodable, Identifiable, Hashable {
+    let id: String
+    let createdAt: String
+    let expiresAt: String
+}
+
+struct ShareAccess: Decodable {
+    let accountId: String
+    let viewers: [ShareViewer]
+    let invites: [ShareInvite]
+    let limit: Int
+}
+
+struct CreatedShareInvite: Decodable {
+    let invite: ShareInvite
+    /// Holds the secret token; shown once.
+    let url: String
+}
+
+struct ShareCount: Decodable {
+    let accountId: String
+    let viewerCount: Int
+}
+
+struct SharedAccount: Decodable, Identifiable, Hashable {
+    let shareId: String
+    let name: String
+    let type: String
+    let currency: String
+    let owner: SharePerson
+    let currentBalance: String
+    let netThisMonth: String
+    let baseCurrencyBalance: String?
+    var id: String { shareId }
+}
+
+struct SharedTransaction: Decodable, Identifiable, Hashable {
+    let id: String
+    /// INCOME, EXPENSE, TRANSFER_IN or TRANSFER_OUT.
+    let type: String
+    let amount: String
+    let currency: String
+    let description: String?
+    let categoryName: String?
+    let occurredAt: String
+
+    var isTransfer: Bool { type == "TRANSFER_OUT" || type == "TRANSFER_IN" }
+    var isInflow: Bool { type == "INCOME" || type == "TRANSFER_IN" }
+}
+
+struct SharedAccountMonth: Decodable {
+    let account: SharedAccount
+    let year: Int
+    let month: Int
+    let startingBalance: String
+    let income: String
+    let expense: String
+    let net: String
+    let endingBalance: String
+    let transactions: [SharedTransaction]
+    let truncated: Bool
 }
 
 /// Any `{ ok: true, data: {...} }` whose body the app does not need.

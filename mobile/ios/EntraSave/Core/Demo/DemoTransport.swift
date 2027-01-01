@@ -19,6 +19,19 @@ final class DemoTransport: APITransport {
         ["id": "ccat000000000000000000006", "name": "Utilities", "kind": "EXPENSE", "color": NSNull()],
     ]
     private var sequence = 100
+    /// One account another (sample) user shares with the demo user, and the demo
+    /// user's own sharing of BDO Savings.
+    private var sharedWithMe = true
+    private var viewers: [[String: Any]] = [
+        ["shareId": "cshr000000000000000000001", "viewer": ["name": "Ana Reyes", "email": "ana@example.com"], "sharedAt": "2026-12-01T00:00:00.000Z"],
+    ]
+    private var invites: [[String: Any]] = []
+    private var sharedAccount: [String: Any] {
+        ["shareId": "cshr000000000000000000009", "name": "Family Fund", "type": "SAVINGS",
+         "currency": "PHP", "owner": ["name": "Marco Cruz", "email": "marco@example.com"], "sharedAt": "2026-11-20T00:00:00.000Z",
+         "currentBalance": "60250.0000", "incomeThisMonth": "15000.0000", "expenseThisMonth": "4200.0000", "netThisMonth": "10800.0000",
+         "baseCurrencyBalance": NSNull(), "exchangeRate": NSNull(), "ratesAsOf": NSNull()]
+    }
 
     init() {
         let calendar = Calendar.current
@@ -81,7 +94,40 @@ final class DemoTransport: APITransport {
                 "monthly": (0..<((body["year"] as? Int).map { $0 < Calendar.current.component(.year, from: Date()) ? 12 : now } ?? now)).map { i in
                     ["key": "\(i)", "label": months[i], "income": "\(42000 + (i * 1700) % 9000).0000", "expense": "\(21000 + (i * 2900) % 12000).0000", "net": "0"]
                 },
+                "withShared": sharedWithMe ? [
+                    "accountCount": 1, "totalBalance": "198835.5000", "incomeThisMonth": "66960.0000", "expenseThisMonth": "14630.5000",
+                    "netThisMonth": "52329.5000", "yearToDate": ["income": "0", "expense": "0", "net": "0"], "ratesAsOf": "2026-12-12",
+                ] as Any : NSNull(),
             ]
+        case "/shares/accounts":
+            return sharedWithMe ? [sharedAccount] : []
+        case "/shares/counts":
+            return viewers.isEmpty ? [] : [["accountId": "cacc000000000000000000001", "viewerCount": viewers.count]]
+        case "/shares/access":
+            return ["accountId": body["accountId"] ?? "", "viewers": viewers, "invites": invites, "limit": 10]
+        case "/shares/invite":
+            sequence += 1
+            let invite: [String: Any] = ["id": String(format: "cinv%021d", sequence), "createdAt": "2026-12-21T00:00:00.000Z", "expiresAt": "2026-12-28T00:00:00.000Z"]
+            invites.append(invite)
+            return ["invite": invite, "url": "https://entrasave.com/share#DEMO_demo_DEMO_demo_DEMO_demo_DEMO_demo_DEM"]
+        case "/shares/cancel-invite":
+            invites.removeAll { ($0["id"] as? String) == (body["inviteId"] as? String) }
+            return ["id": body["inviteId"] ?? ""]
+        case "/shares/remove":
+            viewers.removeAll { ($0["shareId"] as? String) == (body["shareId"] as? String) }
+            return ["shareId": body["shareId"] ?? "", "accountId": "cacc000000000000000000001"]
+        case "/shares/leave":
+            sharedWithMe = false
+            return ["shareId": body["shareId"] ?? ""]
+        case "/shares/month":
+            let day = String(format: "%04d-%02d", (body["year"] as? Int) ?? 2026, ((body["month"] as? Int) ?? 11) + 1)
+            return ["account": sharedAccount, "year": body["year"] ?? 2026, "month": body["month"] ?? 11,
+                    "startingBalance": "49450.0000", "income": "15000.0000", "expense": "4200.0000", "net": "10800.0000", "endingBalance": "60250.0000",
+                    "truncated": false, "transactions": [
+                        ["id": "cstx1", "type": "INCOME", "amount": "15000.0000", "currency": "PHP", "description": "Monthly contribution", "categoryName": "Savings", "categoryColor": NSNull(), "occurredAt": "\(day)-02T09:00:00.000Z"],
+                        ["id": "cstx2", "type": "EXPENSE", "amount": "3500.0000", "currency": "PHP", "description": "Grocery run", "categoryName": "Groceries", "categoryColor": NSNull(), "occurredAt": "\(day)-06T17:30:00.000Z"],
+                        ["id": "cstx3", "type": "EXPENSE", "amount": "700.0000", "currency": "PHP", "description": NSNull(), "categoryName": "Transport", "categoryColor": NSNull(), "occurredAt": "\(day)-09T08:00:00.000Z"],
+                    ]]
         case "/accounts/summary":
             return accounts.map { account -> [String: Any] in
                 var row = account

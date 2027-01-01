@@ -49,6 +49,9 @@ model User {
   calendarNotes   CalendarNote[]
   calendarNoteDone CalendarNoteDone[]
   auditLogs       AuditLog[]       @relation("ActorAudit")
+  sharesOwned     AccountShare[]   @relation("AccountShareOwner")
+  sharesViewed    AccountShare[]   @relation("AccountShareViewer")
+  shareInvites    AccountShareInvite[]
 
   @@index([status])
   @@index([deletedAt])
@@ -119,10 +122,48 @@ model Account {
 
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions Transaction[]
+  shares       AccountShare[]
+  shareInvites AccountShareInvite[]
 
   @@index([userId])
   @@index([userId, deletedAt])
   @@index([userId, position])
+}
+
+// Read-only access to one account granted by its owner to another user. Every
+// relation is NoAction (SQL Server allows a single cascade path from User);
+// rows are removed explicitly when the share, account or either user goes.
+model AccountShare {
+  id        String   @id @default(cuid())
+  accountId String
+  ownerId   String
+  viewerId  String
+  createdAt DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  owner   User    @relation("AccountShareOwner", fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  viewer  User    @relation("AccountShareViewer", fields: [viewerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([accountId, viewerId])
+  @@index([ownerId, accountId])
+  @@index([viewerId])
+}
+
+// A single-use invite link for an AccountShare. Only the SHA-256 of the link
+// token is stored; the token itself is shown to the owner once.
+model AccountShareInvite {
+  id         String    @id @default(cuid())
+  accountId  String
+  ownerId    String
+  tokenHash  String    @unique @db.NVarChar(64)
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  owner   User    @relation(fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([ownerId, accountId])
 }
 
 model Category {

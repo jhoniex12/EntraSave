@@ -28,6 +28,7 @@ export function DataDeletionPage() {
       <LegalSection title="What is deleted">
         <LegalList>
           <li>Your account, profile, accounts, transactions, categories, budgets, starting balances, calendar notes and password vault, including records you deleted earlier in the app.</li>
+          <li>Every share you are part of: people you shared accounts with lose access, and you lose access to accounts others shared with you. Pending invite links stop working.</li>
           <li>Copies in backups are overwritten in the normal backup cycle. We keep only what the law requires, and security records without your financial data for a limited time to protect the service.</li>
         </LegalList>
         <p>Deletion is permanent and cannot be undone. If you might want your records later, keep your own copy first.</p>

@@ -37,6 +37,9 @@ class PrismaUserRepository implements UserRepository {
     // (SQL Server allows one cascade path), so nothing is left to the cascade.
     await prisma.$transaction(async (tx) => {
       const where = { userId };
+      // Shares end with either side: as owner (their accounts) or as viewer.
+      await tx.accountShare.deleteMany({ where: { OR: [{ ownerId: userId }, { viewerId: userId }] } });
+      await tx.accountShareInvite.deleteMany({ where: { ownerId: userId } });
       await tx.calendarNoteDone.deleteMany({ where });
       await tx.calendarNote.deleteMany({ where });
       await tx.vaultItem.deleteMany({ where });

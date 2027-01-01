@@ -92,6 +92,8 @@ Public routes:
 - `/terms`
 - `/cookies`
 - `/data-deletion`
+- `/share` (invite links, `/share#token`; it handles its own sign-in redirect,
+  keeping the token in sessionStorage meanwhile, then asks to accept)
 
 `/sign-in` and `/sign-up` render the landing page with the sign-in dialog over
 it.
@@ -100,6 +102,7 @@ Authenticated routes are nested under `AppLayout`:
 
 - `/dashboard`
 - `/accounts`
+- `/shared/:shareId` (read-only view of an account shared with you)
 - `/transactions`
 - `/calendar` (transactions and notes by day; see Calendar and notes)
 - `/budgets`
@@ -329,6 +332,11 @@ Row ownership is enforced independently in repository predicates using
 - `CalendarNoteDone`: one ticked-off occurrence, keyed by note and day, so each
   month of a monthly reminder is done separately. Its note relation is NoAction
   (the single cascade path runs from `User`).
+- `AccountShare`: read-only access to one account (`accountId`, `ownerId`,
+  `viewerId`, unique per account and viewer). All relations are NoAction; rows
+  are deleted explicitly with the share, the account or either user.
+- `AccountShareInvite`: a single-use invite link: SHA-256 `tokenHash`
+  (unique), `expiresAt` (7 days), `acceptedAt`.
 
 ### Password vault
 
@@ -353,6 +361,23 @@ database transaction, and amounts are not converted. Account summaries include,
 for accounts in another currency, an estimated base-currency balance plus the
 rate used (base units per 1 account unit) and its date; the Accounts page and
 the dashboard show these as "≈ ₱450,000" and "1 AUD = ₱37.50".
+
+### Shared accounts
+
+An owner can share one account, view only, with up to 10 other users (viewers
+plus pending invites). From the account's Share dialog (web) or swipe/menu
+action (iOS) the owner creates a single-use invite link, sees who has access
+and removes people or cancels links. The invitee opens the link, signs in or
+signs up, and accepts. Viewers see the account under "Shared with you" and on a
+read-only month view (`POST /shares/month`: starting/ending balance, money in
+and out including transfers, and transactions with category names but no notes
+and no transfer counterpart). Viewers can leave. Archiving the account hides it
+from viewers; deleting it ends its shares. Shared accounts never appear in the
+viewer's own lists, budgets, calendar or transaction screens.
+
+Endpoints (`/api/shares/*`): owner `access`, `counts`, `invite`,
+`cancel-invite`, `remove`; viewer `preview`, `accept`, `leave`, `accounts`,
+`month`.
 
 ### Transactions and monthly balances
 
@@ -434,6 +459,15 @@ the latest month shown) drives the *ThisMonth fields and the monthly category
 breakdown. `totalBalance` is always today's. The response echoes `year`/`month`
 and gives `firstYear` (earliest activity) so clients can bound navigation. The
 iOS Home chart steps through years the same way.
+
+With nothing filtered, `POST /dashboard/summary` also returns `withShared`
+when accounts are shared with the caller: the same headline figures (balance,
+month and year income/expense/net) including those accounts, converted to the
+base currency. Shared income/expense counts only INCOME and EXPENSE (transfers
+move the balance only, as across the caller's own accounts). The KPI tiles show
+it as a "With shared" line; iOS Home shows a second block. It is null with
+nothing shared, a one-account filter, or unavailable rates.
+
 Explanations live in tooltips (`data-tip`, rendered by `TooltipHost`), not as
 sentences on the page.
 
@@ -516,6 +550,7 @@ Important indexes include:
 - monthly-balance owner/year/month uniqueness;
 - vault item owner/creation time;
 - calendar note owner/date, and completed occurrence owner/date;
+- account share uniqueness per account/viewer, viewer, and owner/account;
 - audit actor/target/action with time.
 
 Dashboard and budget reporting use database aggregates/grouping rather than

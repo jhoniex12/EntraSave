@@ -95,6 +95,28 @@ the only trust boundary, and every layer assumes the one before it failed.
    `where`. IDOR is prevented in the query, not after the fetch.
 - Admin capability is an explicit `admin.*` permission and is **always audited**.
 
+### Shared accounts (read-only)
+- An owner shares one account with another user through an `AccountShare` row.
+  Viewer reads are scoped in the query by the **viewer's** `userId` through
+  that row (`account.shares.some.viewerId`), plus `deletedAt: null` and
+  `isArchived: false`; see `sharedWith()` in
+  [share.prisma.ts](server/src/repositories/share.prisma.ts). This is the only
+  path by which one user reads another's data, and it is **read-only**: no
+  service ever writes to a shared account or its transactions.
+- Owner actions (`accounts.share`) are scoped by the owner's `userId`. Viewer
+  actions need only `accounts.read`.
+- Invite links carry 32 random bytes in the URL **fragment** (`/share#token`),
+  so the token never reaches server or proxy logs. Only its SHA-256 is stored.
+  An invite is single-use (conditional update), expires after 7 days, and is
+  rate limited. Looking an invite up by token hash is the one unscoped read.
+- Each side sees the other's display name and email, and nothing else about
+  them; internal user ids never cross the DTO boundary. Viewers do not see
+  transaction notes or the other side of transfers.
+- Shares and invites are deleted when the share is removed or left, when the
+  account is deleted, or when either user deletes their EntraSave account.
+- Audit: `share.invite`, `share.invite_cancel`, `share.accept`,
+  `share.remove`, `share.leave`, with ids only (no names, emails or tokens).
+
 ### Input / output
 - **All external input is parsed with Zod** at the entrypoint (`defineRoute`)
   before reaching a service. No `as` casts to launder untyped input. The server

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 /** Each figure keeps the comparison neutral while the period is still in progress. */
-export function KpiTile({ label, value, exact, tip, footer, breakdown, icon, tone = 'neutral', className = '' }: {
+export function KpiTile({ label, value, exact, tip, footer, breakdown, alt, icon, tone = 'neutral', className = '' }: {
   label: string;
   value: string;
   /** Exact value, shown in the tooltip when `value` is rounded. */
@@ -10,11 +10,13 @@ export function KpiTile({ label, value, exact, tip, footer, breakdown, icon, ton
   footer?: ReactNode;
   /** Optional label/value rows under the footer (e.g. the balance held in each currency). */
   breakdown?: Array<{ key: string; label: string; value: string }>;
+  /** A second figure for the same measure, e.g. including accounts shared with you. */
+  alt?: { label: string; value: string; exact?: string; down?: boolean };
   icon: ReactNode;
   tone?: 'neutral' | 'down' | 'balance' | 'income' | 'expense';
   className?: string;
 }) {
-  const tipText = [exact, tip].filter(Boolean).join(' · ');
+  const tipText = [exact, tip, alt && `${alt.label}: ${alt.exact ?? alt.value}`].filter(Boolean).join(' · ');
   const balance = tone === 'balance';
   const iconStyle = balance ? 'bg-on-forest/15'
     : tone === 'income' ? 'bg-chart/10 text-money'
@@ -41,6 +43,12 @@ export function KpiTile({ label, value, exact, tip, footer, breakdown, icon, ton
         {value}
       </p>
       <div className={`mt-1 truncate text-xs tnum ${balance ? 'opacity-80' : 'text-muted'}`}>{footer ?? ' '}</div>
+      {alt && (
+        <p className={`mt-2 flex min-w-0 items-baseline justify-between gap-2 rounded-lg px-2 py-1 text-xs tnum ${balance ? 'bg-on-forest/10' : 'bg-soft'}`}>
+          <span className={`truncate ${balance ? 'opacity-80' : 'text-muted'}`}>{alt.label}</span>
+          <span className={`shrink-0 font-semibold ${alt.down && !balance ? 'text-down' : ''}`}>{alt.value}</span>
+        </p>
+      )}
       {breakdown && breakdown.length > 0 && (
         <ul className={`mt-3 space-y-1 border-t pt-2.5 text-xs tnum ${balance ? 'border-on-forest/20' : 'border-line'}`}>
           {breakdown.map((row) => (

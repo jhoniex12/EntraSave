@@ -12,6 +12,11 @@ import type {
   DashboardSummaryDTO,
   FxConversionDTO,
   FxRatesDTO,
+  InvitePreviewDTO,
+  ShareAccessDTO,
+  ShareInviteDTO,
+  SharedAccountDTO,
+  SharedAccountMonthDTO,
   MonthResponse,
   NoteDTO,
   NoteOccurrenceDTO,
@@ -66,6 +71,20 @@ export const api = {
       post<{ count: number }>('/accounts/reorder', { orderedIds }),
     remove: (input: { id: string; confirmation: string }) =>
       post<{ id: string; deletedTransactions: number }>('/accounts/delete', input),
+  },
+
+  /** Read-only account sharing. Owner actions first, then the viewer's. */
+  shares: {
+    access: (accountId: string) => post<ShareAccessDTO>('/shares/access', { accountId }),
+    counts: () => post<Array<{ accountId: string; viewerCount: number }>>('/shares/counts'),
+    invite: (accountId: string) => post<{ invite: ShareInviteDTO; url: string }>('/shares/invite', { accountId }),
+    cancelInvite: (inviteId: string) => post<{ id: string }>('/shares/cancel-invite', { inviteId }),
+    remove: (shareId: string) => post<{ shareId: string; accountId: string }>('/shares/remove', { shareId }),
+    preview: (token: string) => post<InvitePreviewDTO>('/shares/preview', { token }),
+    accept: (token: string) => post<{ shareId: string }>('/shares/accept', { token }),
+    leave: (shareId: string) => post<{ shareId: string }>('/shares/leave', { shareId }),
+    accounts: () => post<SharedAccountDTO[]>('/shares/accounts'),
+    month: (input: { shareId: string; year: number; month: number }) => post<SharedAccountMonthDTO>('/shares/month', input),
   },
 
   transactions: {

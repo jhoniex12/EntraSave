@@ -69,8 +69,35 @@ struct HomeView: View {
                 StatTile(label: "Expenses", value: Money.format(summary.expenseThisMonth, summary.currency, whole: true), tint: .esDown)
                 StatTile(label: "Net", value: Money.format(summary.netThisMonth, summary.currency, signed: true, whole: true), tint: Money.decimal(summary.netThisMonth) < 0 ? .esDown : .esMoney)
             }
+            if let rate = savingsRate(income: summary.incomeThisMonth, net: summary.netThisMonth) {
+                Text("Savings rate \(rate)%").font(.caption.weight(.semibold)).foregroundStyle(Color.esInk2)
+            }
             Text(footnote(summary)).font(.caption).foregroundStyle(Color.esMuted)
+            if let shared = summary.withShared {
+                Divider()
+                Text("With shared · \(shared.accountCount) shared account\(shared.accountCount == 1 ? "" : "s"), view only")
+                    .font(.subheadline).foregroundStyle(Color.esMuted)
+                Text(Money.format(shared.totalBalance, summary.currency))
+                    .font(.title2.weight(.bold)).monospacedDigit()
+                    .foregroundStyle(Color.esInk).lineLimit(1).minimumScaleFactor(0.5)
+                HStack(spacing: 8) {
+                    StatTile(label: "Income", value: Money.format(shared.incomeThisMonth, summary.currency, whole: true), tint: .esMoney)
+                    StatTile(label: "Expenses", value: Money.format(shared.expenseThisMonth, summary.currency, whole: true), tint: .esDown)
+                    StatTile(label: "Net", value: Money.format(shared.netThisMonth, summary.currency, signed: true, whole: true), tint: Money.decimal(shared.netThisMonth) < 0 ? .esDown : .esMoney)
+                }
+                if let rate = savingsRate(income: shared.incomeThisMonth, net: shared.netThisMonth) {
+                    Text("Savings rate \(rate)%").font(.caption.weight(.semibold)).foregroundStyle(Color.esInk2)
+                }
+            }
         }
+    }
+
+    /// Net as a whole-number share of income; nil without income (never a fake 0%). Display only.
+    private func savingsRate(income: String, net: String) -> Int? {
+        let income = Money.decimal(income)
+        guard income > 0 else { return nil }
+        let share = (Money.decimal(net) / income * 100 as NSDecimalNumber).doubleValue
+        return max(0, Int(share.rounded()))
     }
 
     private func footnote(_ summary: DashboardSummary) -> String {

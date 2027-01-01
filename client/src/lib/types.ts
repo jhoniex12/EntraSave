@@ -226,6 +226,96 @@ export interface DashboardSummaryDTO {
   yearToDateCategoryBreakdown: Array<{ categoryId: string | null; type: 'INCOME' | 'EXPENSE'; amount: string }>;
   /** The shown year, January → December (→ the present month for the current year). */
   monthly: DashboardMonthDTO[];
+  /**
+   * The headline figures including accounts shared with you, in `currency`.
+   * Null with nothing shared, a one-account filter, or no exchange rates.
+   */
+  withShared: DashboardWithSharedDTO | null;
+}
+
+export interface DashboardWithSharedDTO {
+  accountCount: number;
+  totalBalance: string;
+  incomeThisMonth: string;
+  expenseThisMonth: string;
+  netThisMonth: string;
+  yearToDate: { income: string; expense: string; net: string };
+  ratesAsOf: string | null;
+}
+
+// ── Account sharing (read-only) ──
+
+export interface SharePersonDTO {
+  /** Display name, or the email when no name is set. */
+  name: string;
+  email: string;
+}
+
+export interface ShareAccessDTO {
+  accountId: string;
+  viewers: Array<{ shareId: string; viewer: SharePersonDTO; sharedAt: string }>;
+  invites: ShareInviteDTO[];
+  /** Viewers plus pending invites allowed per account. */
+  limit: number;
+}
+
+export interface ShareInviteDTO {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export type InviteStatus = 'valid' | 'expired' | 'used' | 'own' | 'joined' | 'unavailable' | 'full';
+
+export interface InvitePreviewDTO {
+  status: InviteStatus;
+  accountName: string | null;
+  currency: string | null;
+  owner: SharePersonDTO | null;
+  shareId: string | null;
+}
+
+export interface SharedAccountDTO {
+  shareId: string;
+  name: string;
+  type: string;
+  currency: string;
+  owner: SharePersonDTO;
+  sharedAt: string;
+  currentBalance: string;
+  incomeThisMonth: string;
+  expenseThisMonth: string;
+  netThisMonth: string;
+  baseCurrencyBalance: string | null;
+  exchangeRate: string | null;
+  ratesAsOf: string | null;
+}
+
+export interface SharedTransactionDTO {
+  id: string;
+  type: string;
+  amount: string;
+  currency: string;
+  description: string | null;
+  categoryName: string | null;
+  categoryColor: string | null;
+  occurredAt: string;
+}
+
+export interface SharedAccountMonthDTO {
+  account: SharedAccountDTO;
+  year: number;
+  /** 0-based. */
+  month: number;
+  startingBalance: string;
+  /** Includes transfers received. */
+  income: string;
+  /** Includes transfers sent. */
+  expense: string;
+  net: string;
+  endingBalance: string;
+  transactions: SharedTransactionDTO[];
+  truncated: boolean;
 }
 
 export interface FxRatesDTO {

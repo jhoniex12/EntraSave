@@ -25,6 +25,12 @@ export const RATE_LIMITS = {
   'account.delete': { limit: 10, windowMs: 60_000 },
   'account.list': { limit: 120, windowMs: 60_000 },
   'account.reorder': { limit: 60, windowMs: 60_000 },
+  'share.read': { limit: 120, windowMs: 60_000 },
+  'share.write': { limit: 30, windowMs: 60_000 },
+  'share.invite': { limit: 20, windowMs: 60 * 60_000 },
+  // Opening and accepting invite links (bounds token guessing, though 256-bit
+  // tokens are not guessable).
+  'share.accept': { limit: 30, windowMs: 15 * 60_000 },
   'settings.update': { limit: 10, windowMs: 3_600_000 },
   // Account deletion (wrong-password retries included).
   'account.erase': { limit: 5, windowMs: 15 * 60_000 },

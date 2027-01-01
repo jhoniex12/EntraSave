@@ -48,6 +48,12 @@ export function PrivacyPage() {
           <li>Calendar notes and reminders: the date, title, optional details, whether the note repeats monthly and the days you mark it done.</li>
         </LegalList>
 
+        <LegalSubheading>Shared accounts</LegalSubheading>
+        <p>
+          If you share an account, we record who it is shared with and when, and the invite links you create. We store
+          only a scrambled (hashed) form of each link, which works once and expires after 7 days.
+        </p>
+
         <LegalSubheading>Password vault</LegalSubheading>
         <p>
           If you use the password vault, each entry is encrypted in your browser before it is sent to us, so we store
@@ -90,6 +96,7 @@ export function PrivacyPage() {
           <li><strong>Our hosting provider</strong>, which runs the servers and database that store EntraSave data in Singapore.</li>
           <li><strong>Cloudflare</strong>, which delivers the website and protects it from attacks. It processes your IP address and request details when you visit.</li>
           <li><strong>Google, Facebook or Apple</strong>, only if you choose to sign in with them, to complete the sign-in. If you delete an account that uses Sign in with Apple, we may also ask Apple to end EntraSave&apos;s access.</li>
+          <li><strong>People you share an account with</strong>, only if you choose to. They see that account&apos;s name, type, currency, balance and transactions (amount, date, description and category name, but not your notes), plus your name and email. You see their name and email in the list of people with access. They see none of your other accounts or data, and they cannot change anything. You can remove them at any time, and they can leave. If someone shares an account with you, they see your name and email the same way.</li>
           <li><strong>Authorities</strong>, if the law requires it or to protect the rights, property or safety of EntraSave, our users or others.</li>
           <li><strong>A successor</strong>, if EntraSave is transferred to another operator. They must continue to protect your information under this policy, and we will tell you before that happens.</li>
         </LegalList>
@@ -139,6 +146,7 @@ export function PrivacyPage() {
           <li>Some records you delete in the app, such as transactions and accounts, disappear from your view straight away but stay in our database marked as deleted until your EntraSave account is deleted. Password vault entries and calendar notes you delete are removed immediately.</li>
           <li>When you delete your EntraSave account yourself, your account and all of its records, including the ones marked as deleted, are erased straight away. If you ask us by email instead, we do it within 30 days. Copies in backups are overwritten in the normal backup cycle.</li>
           <li>Security records are kept only as long as needed to protect the service and investigate misuse.</li>
+          <li>A share ends, and its record is removed, when either person ends it, when the shared account is deleted, or when either person deletes their EntraSave account. Archiving a shared account hides it from the people it is shared with.</li>
         </LegalList>
         <p>See <InlineLink to="/data-deletion">how to delete your account</InlineLink>.</p>
       </LegalSection>
